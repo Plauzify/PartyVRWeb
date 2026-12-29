@@ -3,7 +3,7 @@ import { O } from './optionen.js';
 import { W } from './welt.js';
 import * as THREE from 'three';
 
-let ctx = null, master, sfx, mus, takt = {}, cur = null;
+let ctx = null, wet = null, dumpf = null, nass = 0, master, sfx, mus, takt = {}, cur = null;
 const bufs = new Map(), P = new THREE.Vector3(), F = new THREE.Vector3(), Uv = new THREE.Vector3();
 export const audio = () => ctx;
 export const output = () => master;
@@ -25,6 +25,15 @@ export function volumes() { if (!ctx) return; sfx.gain.value = O.sound; mus.gain
 async function buffer(name) { if (!bufs.has(name)) bufs.set(name, fetch(`assets/ton/${name}.mp3`).then(r => { if (!r.ok) throw Error('Ton fehlt: ' + name); return r.arrayBuffer(); }).then(b => ctx.decodeAudioData(b)).catch(e => { console.warn(e.message ?? e); return null; })); return bufs.get(name); }
 export const preload = list => ctx && Promise.all(list.map(buffer));
 
+/** Der Rausch im Ohr: Musik wird dumpfer und zieht einen Nachhall hinter sich her. k 0…1 */
+export function hall(k) {
+  if (!ctx || (!k && !nass)) return;
+  if (!wet) {
+    const d = ctx.createDelay(1), f = ctx.createGain(), t = ctx.createBiquadFilter(); dumpf = ctx.createBiquadFilter(); dumpf.type = t.type = 'lowpass'; dumpf.frequency.value = 20000; t.frequency.value = 1900; d.delayTime.value = 0.37; f.gain.value = 0.52; wet = ctx.createGain(); wet.gain.value = 0;
+    mus.disconnect(); mus.connect(dumpf); dumpf.connect(master); dumpf.connect(wet); sfx.connect(wet); wet.connect(d); d.connect(t); t.connect(f); f.connect(d); t.connect(master);
+  }
+  if (Math.abs(k - nass) < 0.01 && k) return; nass = k; const at = ctx.currentTime; wet.gain.setTargetAtTime(k * 0.5, at, 0.3); dumpf.frequency.setTargetAtTime(20000 * (0.055 ** k), at, 0.5);
+}
 /** Raumklang an einem Ort */
 export function panner(pos, ref = 2.2, roll = 1) { const p = ctx.createPanner(); p.panningModel = 'HRTF'; p.distanceModel = 'inverse'; p.refDistance = ref; p.rolloffFactor = roll; move(p, pos); return p; }
 export function move(p, pos) { if (p.positionX) { p.positionX.value = pos.x; p.positionY.value = pos.y; p.positionZ.value = pos.z; } else p.setPosition(pos.x, pos.y, pos.z); }

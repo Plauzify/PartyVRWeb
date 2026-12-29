@@ -1,9 +1,31 @@
 // Die acht Figuren: schlanke, abgerissene Gestalten aus einem alten Gruselheft.
 import { Model, Form, K, V, T, KIND, curve, noise, skeleton, hands, sleeves, legs, shoes, torso, TORSO, skirt, buttons, seam, eye, teeth, tuft, drip, SIDES } from '../modell/figuren.mjs';
+import { klecks, spritzer } from '../modell/model.mjs';
 
 const H = 'head', J = 'jaw';
 const st = (under, o = {}) => ({ tone: under > 0.4 ? T.ink : T.grey, under, bones: H, ...o });
 const model = (o = {}) => new Model({ bones: skeleton(o), size: 1.7, ground: true, ao: 0.22 });
+
+// --- Wunden, Blut und Eingeweide ---
+const blut = { tone: T.ink, gloss: 0.8, kind: KIND.blood }, rot = (o = {}) => ({ tone: T.ink, under: T.ink, kindBlood: 1, bones: H, ...o });
+/** Aufgerissene Stelle: rohes Fleisch, zerfetzter Rand, auf Wunsch Rippen darin. p Mitte auf der Form, w × h Maße */
+export function wunde(m, f, p, w, h, bones, o = {}) {
+  const [a, n] = f.snap(p, 10), t = V.norm(V.cross(Math.abs(n[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0], n)), b = V.cross(n, t), k = 18, ort = (x, y, e) => V.add(f.snap(V.add(a, V.add(V.mul(t, x), V.mul(b, y))), 8)[0], V.mul(n, e)), R = i => 0.86 + 0.26 * noise(i * 1.3, p[0] * 90, p[1] * 40), pos = [...V.add(a, V.mul(n, 0.0012))], nrm = [...n], idx = [];
+  for (const q of [0.5, 1]) for (let i = 0; i < k; i++) { const g = i / k * 6.2832; pos.push(...ort(Math.cos(g) * w * R(i % k) * q, Math.sin(g) * h * R(i % k) * q, 0.0016)); nrm.push(...n); } for (let i = 0; i < k; i++) { const j = (i + 1) % k; idx.push(0, 1 + i, 1 + j, 1 + i, 1 + k + i, 1 + k + j, 1 + i, 1 + k + j, 1 + j); }
+  m.add({ pos, nrm, idx }, { ...blut, bones, line: 0 });
+  for (let i = 0; i < k; i += o.fetzen === 0 ? 99 : 2) { const g = i / k * 6.2832, g2 = (i + 1.7) / k * 6.2832, A = ort(Math.cos(g) * w * R(i), Math.sin(g) * h * R(i), 0.001), B = ort(Math.cos(g2) * w * R((i + 1) % k), Math.sin(g2) * h * R((i + 1) % k), 0.001), e = 0.45 + 0.4 * Math.abs(noise(i, 7, p[1] * 9)), C = V.add(ort(Math.cos(g + 0.15) * w * (1 + e * 0.75), Math.sin(g + 0.15) * h * (1 + e * 0.5), 0.004 + 0.3 * e * Math.min(w, h)), [0, -0.12 * h, 0]); m.add(K.sheet((u, v) => V.mix(V.mix(A, B, u), C, v * 0.98), 1, 2, 0.0024), { tone: o.rand ?? T.light, bones, line: 0.7 }); }
+  for (let i = 0; i < (o.rippen ?? 0); i++) { const y = ((i + 0.5) / o.rippen - 0.5) * h * 1.65, q = w * Math.sqrt(Math.max(0.1, 1 - (y / h) ** 2)) * 0.96; m.add(K.tube([-1, -0.5, 0, 0.5, 1].map(x => [...ort(x * q, y - 0.12 * h * x * x, 0.002 + 0.0035 * (1 - x * x)), 0.0042]), 6), { tone: T.white, bones, line: 0.6, gloss: 0.3 }); }
+}
+/** Zähe Fäden, die von einer Stelle herabhängen */
+export const faeden = (m, P, bones) => { for (const [x, y, z, l] of P) m.add(K.tube([[x, y, z, 0.0032], [x + 0.002, y - l * 0.6, z + 0.002, 0.0016], [x, y - l * 0.93, z + 0.002, 0.003], [x, y - l, z + 0.002, 0.0008]], 5), { ...blut, bones, line: 0 }); };
+/** Eingeweide, die an einem Weg entlang quellen */
+export const darm = (m, P, r, bones) => m.add(K.tube(P.map((p, i) => [...p, r * (1 + 0.16 * Math.sin(i * 2.7))]), 8, { n: 4 }), { ...blut, bones, line: 0.8 });
+/** Nagel im Fleisch: p Ort, d Richtung nach außen */
+export const nagel = (m, p, d, l, bones = H) => { const e = V.add(p, V.mul(V.norm(d), l)); m.add(K.tube([[...p, 0.0021], [...e, 0.0021]], 6), { tone: T.light, gloss: 0.8, bones, line: 0.6 }); m.add(K.tube([[...e, 0.0052], [...V.add(e, V.mul(V.norm(d), 0.0026)), 0.005]], 8), { tone: T.mid, gloss: 0.6, bones, line: 0.6 }); };
+/** Kratzer dreier Krallen */
+const kratzer = (m, f, a, b, w, d, bones) => { for (let i = -1; i < 2; i++) { const o = V.mul(d, i); m.stroke(f, [V.add(a, o), V.add(V.mix(a, b, 0.5), V.add(o, [0.003, 0, 0])), V.add(b, V.mul(o, 0.8))], w * (i ? 0.8 : 1.1), rot({ bones })); } };
+/** Abgetrennte Hand, Stumpf oben im Ursprung */
+const stummelhand = (m, tone, bones) => { const g = new Form(0.008).tube([[0, 0.012, 0, 0.0145], [0, -0.012, 0, 0.016]]).box([0, -0.036, 0], [0.021, 0.022, 0.009], 0.008); [[-0.017, 0.042], [-0.006, 0.05], [0.006, 0.047], [0.017, 0.038]].forEach(([x, l], i) => g.tube([[x, -0.052, 0, 0.0066], [x * 1.15, -0.052 - l * 0.55, 0.006 + 0.002 * i, 0.006], [x * 1.1, -0.052 - l, 0.019, 0.0045]])); g.tube([[0.02, -0.024, 0.002, 0.0075], [0.038, -0.045, 0.01, 0.0065], [0.036, -0.062, 0.017, 0.0045]]); m.add(g, { tone, bones, h: 0.0036, tris: 420 }); m.add(new Form(0).ball([0, 0.012, 0], [0.0148, 0.006, 0.0148]), { ...blut, bones, h: 0.004, tris: 60, line: 0 }); m.add(K.tube([[-0.003, 0.008, 0, 0.0042], [-0.003, 0.026, 0, 0.0048]], 7), { tone: T.white, bones, line: 0.6 }); klecks(m, g, [[[0.005, -0.03, 0.05], 0.009]], bones); };
 
 /** Fliege, Kragen und Hemdbrust für die feinen Herren */
 function shirt(m, l = 0, o = {}) {
@@ -65,6 +87,11 @@ function ratte() {
   const t = [[0, 0.95, -0.07, 0.021], [0.02, 0.72, -0.2, 0.017], [0.05, 0.4, -0.3, 0.013], [0.02, 0.12, -0.48, 0.0095], [-0.12, 0.05, -0.68, 0.005], [-0.2, 0.06, -0.76, 0.0015]];
   const tf = new Form(0.01).tube(t, { n: 6 }); m.add(tf, { tone: T.light, bones: ['hips', 'tail0', 'tail1', 'tail2', 'tail3'], h: 0.005, tris: 460 });
   const tc = curve(t, 9); for (let i = 4; i < tc.length - 4; i += 2) { const [x, y, z, r] = tc[i]; m.stroke(tf, [[x - r, y + r * 0.3, z], [x, y + r, z + r], [x + r, y + r * 0.3, z]], 0.0018, st(T.light, { bones: ['tail0', 'tail1', 'tail2', 'tail3'], seg: 2 })); }
+  // Aas am Maul, Bissloch in der Seite, Kratzer, Beute in der Tasche
+  klecks(m, f, [[[0.022, 1.575, 0.24], 0.012], [[-0.02, 1.57, 0.2], 0.014], [[0.03, 1.59, 0.16], 0.009]], [H]); klecks(m, jaw, [[[0, 1.54, 0.21], 0.011], [[0.012, 1.542, 0.15], 0.012]], [J]); faeden(m, [[0.012, 1.538, 0.195, 0.045], [-0.008, 1.535, 0.18, 0.03], [0.004, 1.52, 0.245, 0.025]], J);
+  kratzer(m, f, [-0.02, 1.688, 0.09], [-0.058, 1.612, 0.09], 0.0034, [0.0085, 0.002, 0], [H]); wunde(m, c, [-0.11, 1.17, 0.045], 0.032, 0.056, TORSO, { rippen: 4, rand: T.dark }); klecks(m, c, [[[-0.115, 1.09, 0.03], 0.024], [[0.09, 1.3, 0.09], 0.017]], TORSO); klecks(m, v, [[[0.02, 1.17, 0.13], 0.019], [[-0.022, 1.06, 0.13], 0.014]], TORSO);
+  for (const [x, y, r] of [[0.02, 1.33, 0.014], [0.036, 1.25, 0.019], [0.03, 1.19, 0.012]]) m.add(K.prism(Array.from({ length: 11 }, (_, i) => { const a = i / 11 * 6.283, q = r * (0.75 + 0.4 * Math.abs(noise(i, x * 99, y))); return [Math.cos(a) * q * 0.8, Math.sin(a) * q]; }), 0.0012, 0.0004), { ...blut, bones: ['chest', 'spine'], line: 0 }, [x + 0.012 * Math.sin((1.42 - y) / 0.27 * 5) - 0.006, y, l + 0.0825 + 0.022 * Math.sin((1.42 - y) / 0.27 * 3)]);
+  m.at([0.112, 0.975, 0.062], [0, 30, 14], () => stummelhand(m, T.paper, ['hips'])); m.at([-0.045, 1.72, 0.01], [0, 0, 0], () => nagel(m, [0, -0.01, 0], [-0.4, 1, 0.1], 0.03));
   return m;
 }
 
@@ -99,17 +126,13 @@ function metzger() {
     m.stroke(null, [[-0.05, -0.016, 0.0045], [0.055, -0.012, 0.0045]], 0.0024, st(T.paper));
     m.add(K.tube([[-0.05, 0.02, 0, 0.0095], [-0.1, 0.03, 0, 0.008], [-0.17, 0.028, 0, 0.0095], [-0.18, 0.027, 0, 0.007]], 8), { tone: T.mid, bones: H }); for (const x of [-0.07, -0.12, -0.15]) m.add(K.ball(0.0035, 6), { tone: T.paper, bones: H, line: 0 }, [x, 0.027, 0.0085]);
   });
-  for (const [x, z, l] of [[0.01, 0.075, 0.05], [0.026, 0.07, 0.085], [0.04, 0.055, 0.04]]) m.stroke(f, [[x, 1.728, z], [x + 0.004, 1.728 - l * 0.5, z + 0.03], [x + 0.002, 1.728 - l, z + 0.035]], 0.0075, { tone: T.ink, under: T.ink, bones: H });
+  for (const [x, z, l] of [[0.01, 0.075, 0.05], [0.026, 0.07, 0.085], [0.04, 0.055, 0.04]]) m.stroke(f, [[x, 1.728, z], [x + 0.004, 1.728 - l * 0.5, z + 0.03], [x + 0.002, 1.728 - l, z + 0.035]], 0.0075, { tone: T.ink, under: T.ink, kindBlood: 1, bones: H });
   // Hemd, blutige Schürze, Gürtel mit Werkzeug
   const b = torso([[0.98, 0.09, 0.075, 0.006], [1.07, 0.1, 0.09, 0.012], [1.18, 0.108, 0.085, 0.006], [1.3, 0.12, 0.078], [1.38, 0.11, 0.06]], { shoulder: [0.125, 1.378, 0.05], fold: 0.003 });
   m.add(b, { tone: T.paper, bones: TORSO, h: 0.0065, tris: 850 });
   for (let i = -5; i <= 5; i++) m.stroke(b, [[i * 0.021, 1.4, 0.1], [i * 0.022, 1.3, 0.12], [i * 0.02, 1.2, 0.13]], 0.0034, st(T.paper, { tone: T.mid, bones: TORSO }));
   const ap = K.sheet((u, v) => { const a = (u - 0.5) * (1.7 + 0.9 * Math.min(1, v * 1.6)), y = 1.3 - v * 0.62, r = v < 0.45 ? 0.1 + 0.018 * Math.sin(v * 6) : 0.112 + (v - 0.45) * 0.05, w = v < 0.3 ? 0.55 + v * 1.5 : 1; return [Math.sin(a * w) * (r + 0.012), y + (v > 0.99 ? 0.01 * Math.sin(u * 26) : 0), Math.cos(a * w) * (r - 0.004) + 0.012 + 0.008 * v * Math.sin(u * 17)]; }, 16, 14, 0.006);
   m.add(ap, { tone: T.white, bones: ['chest', 'spine', 'hips', 'legL', 'legR'] });
-  for (const [x, y, r, d] of [[0.03, 1.18, 0.03, 0.12], [-0.045, 1.04, 0.022, 0.09], [0.02, 0.9, 0.034, 0.13], [-0.03, 0.84, 0.016, 0.06], [0.058, 1.02, 0.013, 0.05]]) {
-    const q = 0.118 + (1.3 - y) * 0.012; m.add(K.prism(Array.from({ length: 13 }, (_, i) => { const a = i / 13 * 6.283; return [Math.cos(a) * r * (0.8 + 0.35 * noise(i, x * 99, y)), Math.sin(a) * r * (0.8 + 0.35 * noise(i, 3, x * 77))]; }), 0.0015, 0.0005), { tone: T.ink, kind: KIND.blood, bones: ['chest', 'spine', 'hips'], line: 0 }, [x, y, q + 0.004], [0, x * 380, 0]);
-    m.stroke(null, [[x, y, q + 0.0055], [x + 0.002, y - d * 0.5, q + 0.0065], [x, y - d, q + 0.0075]], r * 0.42, { tone: T.ink, under: T.ink, bones: ['chest', 'spine', 'hips'], n: [Math.sin(x * 6.6), 0, 1] });
-  }
   for (const s of [1, -1]) m.add(K.tube([[0.05 * s, 1.3, 0.1, 0.0065], [0.055 * s, 1.4, 0.052, 0.0065], [0.03 * s, 1.44, -0.03, 0.0065], [0, 1.44, -0.05, 0.0065]], 5, { flat: [1, 0.5] }), { tone: T.paper, bones: ['chest', 'neck'] });
   m.add(K.torus(0.116, 0.011, 28, 6), { tone: T.coal, gloss: 0.4, bones: ['hips', 'spine'] }, [0, 1.02, 0.008]); m.add(K.box(0.042, 0.032, 0.012, 0.004), { tone: T.light, gloss: 0.7, bones: 'hips' }, [0, 1.02, 0.128]);
   m.add(K.tube([[0.1, 1.01, 0.06, 0.003], [0.112, 0.97, 0.065, 0.003], [0.108, 0.94, 0.075, 0.003], [0.112, 0.925, 0.092, 0.003], [0.12, 0.94, 0.1, 0.001]], 6), { tone: T.paper, gloss: 0.6, bones: 'hips' });
@@ -118,6 +141,11 @@ function metzger() {
   hands(m, 'haut');
   legs(m, T.coal, [0.062, 0.046, 0.04], { end: 0.27 });
   shoes(m, T.coal, 'stiefel', { long: 0.14, tip: 0.027, laces: false, gloss: 0.6 });
+  // Frisch von der Schicht: Schürze durchtränkt, Darm um den Hals, Beute am Gürtel, Klammern in der Wange
+  const schuerze = (a, y) => { const v = (1.3 - y) / 0.62, r = v < 0.45 ? 0.1 + 0.018 * Math.sin(v * 6) : 0.112 + (v - 0.45) * 0.05, W_ = (1.7 + 0.9 * Math.min(1, v * 1.6)) * (v < 0.3 ? 0.55 + v * 1.5 : 1), u = Math.max(0, Math.min(1, 0.5 + a / W_)); return [Math.sin(a) * (r + 0.0165), y, Math.cos(a) * (r + 0.0005) + 0.0125 + 0.008 * v * Math.sin(u * 17)]; };
+  [[-0.02, 1.24, 0.04], [0.05, 1.1, 0.05], [-0.055, 0.93, 0.042], [0.005, 0.81, 0.055], [0.066, 0.87, 0.026], [-0.05, 1.13, 0.022], [0.035, 0.75, 0.03], [-0.045, 0.74, 0.026], [0.012, 0.98, 0.03]].forEach(([x, y, r], q) => { const S = spritzer(q * 2.9 + 1), pos = [], nrm = []; for (const [X, Y] of S.P) { const a = (x + X * r) / 0.125; pos.push(...schuerze(a, Math.max(0.693, y + Y * r))); nrm.push(Math.sin(a), 0, Math.cos(a)); } m.add({ pos, nrm, idx: S.I }, { ...blut, bones: ['chest', 'spine', 'hips', 'legL', 'legR'], line: 0 }); });
+  darm(m, [[0.075, 1.415, -0.02], [0.092, 1.36, 0.062], [0.06, 1.3, 0.106], [0.082, 1.24, 0.108], [0.052, 1.2, 0.122], [0.078, 1.165, 0.118], [0.06, 1.13, 0.124]], 0.0125, ['chest', 'spine']); darm(m, [[0.075, 1.415, -0.02], [0, 1.435, -0.062], [-0.075, 1.415, -0.02], [-0.094, 1.355, 0.062], [-0.07, 1.295, 0.1], [-0.088, 1.25, 0.1]], 0.0125, ['chest', 'neck']);
+  m.at([0.118, 0.928, 0.088], [0, 20, 8], () => stummelhand(m, T.white, ['hips'])); seam(m, f, [[0.05, 1.6, 0.11], [0.066, 1.6, 0.075], [0.076, 1.612, 0.04]], 5, 0.0034, rot({ len: 0.009 })); klecks(m, f, [[[0.03, 1.72, 0.09], 0.02], [[-0.05, 1.58, 0.08], 0.014], [[0.022, 1.56, 0.14], 0.012]], [H]); klecks(m, jaw, [[[0.01, 1.53, 0.14], 0.015], [[-0.03, 1.54, 0.12], 0.01]], [J]); klecks(m, b, [[[0.1, 1.34, 0.05], 0.022], [[-0.1, 1.28, 0.05], 0.018], [[0, 1.25, -0.1], 0.03]], TORSO); faeden(m, [[0.02, 1.52, 0.125, 0.04], [-0.012, 1.518, 0.13, 0.028]], J); for (const x of [-0.03, -0.015]) nagel(m, [x, 1.725, 0.045], [x * 6, 1, 0.5], 0.022);
   return m;
 }
 
@@ -163,6 +191,11 @@ function doktor() {
   hands(m, 'leder');
   legs(m, T.dark, [0.055, 0.038, 0.034], { tris: 360 });
   shoes(m, T.dark, 'stiefel', { long: 0.15, tip: 0.02 });
+  // Schnabel bis zum Ansatz im Blut, Kette aus Zähnen, Auge im Glas, Skalpelle
+  klecks(m, f, [[[0.012, 1.5, 0.31], 0.012], [[0.02, 1.54, 0.25], 0.018], [[-0.022, 1.55, 0.24], 0.018], [[0.03, 1.585, 0.17], 0.015], [[-0.028, 1.6, 0.16], 0.012]], [H]); m.add(new Form(0.004).tube([[0, 1.545, 0.255, 0.0185], [0, 1.52, 0.288, 0.0128], [0, 1.489, 0.3195, 0.0052]]), { ...blut, bones: H, h: 0.0035, tris: 220, line: 0.4 }); faeden(m, [[0, 1.488, 0.318, 0.06], [0.006, 1.505, 0.292, 0.035], [-0.005, 1.515, 0.28, 0.028]], H);
+  for (let i = 0; i < 9; i++) { const a = (i / 8 - 0.5) * 2.1, x = Math.sin(a) * 0.098, y = 1.375 - 0.045 * Math.cos(a) ** 2, z = 0.052 + 0.062 * Math.cos(a); m.add(K.tube([[x, y, z, 0.0052], [x * 1.02, y - 0.012, z + 0.002, 0.0048], [x * 1.03 + 0.002, y - 0.022, z, 0.0008]], 6), { tone: T.white, bones: ['chest'], gloss: 0.4, line: 0.6 }); if (i % 3 === 1) m.add(K.ball(0.0052, 6), { ...blut, bones: ['chest'], line: 0 }, [x, y + 0.002, z]); }
+  klecks(m, coat, [[[-0.03, 1.15, 0.12], 0.03], [[0.05, 1.1, 0.11], 0.022], [[0.02, 1.25, 0.12], 0.018], [[-0.05, 1.02, 0.1], 0.024]], TORSO); m.at([-0.09, 0.96, 0.115], [0, -30, 0], () => { m.add(K.lathe([[0, -0.036], [0.022, -0.036], [0.024, -0.03], [0.024, 0.016], [0.018, 0.022], [0, 0.022]], 16), { tone: T.light, gloss: 1, bones: ['hips'] }); m.add(K.cyl(0.02, 0.01, 14, 0.002), { tone: T.ink, bones: ['hips'] }, [0, 0.027, 0]); m.add(K.ball(0.0165, 14), { tone: T.white, gloss: 1, bones: ['hips'], line: 0.5 }, [0, -0.008, 0.0125]); m.add(K.ball(0.0075, 9), { tone: T.ink, bones: ['hips'], line: 0 }, [0.002, -0.007, 0.0245]); m.add(K.tube([[0, -0.022, 0.02, 0.0025], [0.004, -0.034, 0.022, 0.0015]], 5), { ...blut, bones: ['hips'], line: 0 }); });
+  for (let i = 0; i < 3; i++) m.at([0.045 + i * 0.013, 1.225 - i * 0.004, 0.104 - i * 0.006], [8, i * 12, -10 + i * 8], () => { m.add(K.prism([[-0.003, 0], [0.003, 0], [0.0045, 0.026], [-0.002, 0.036]], 0.0016, 0.0005), { tone: T.white, gloss: 1, bones: ['chest'], line: 0.7 }); m.add(K.tube([[0, 0, 0, 0.0032], [0, -0.03, 0, 0.0028]], 6), { tone: T.mid, gloss: 0.7, bones: ['chest'], line: 0.7 }); });
   return m;
 }
 
@@ -212,6 +245,10 @@ function karl() {
   hands(m, 'knochen');
   legs(m, T.coal, [0.05, 0.034, 0.031], { stripes: T.dark, end: 0.12 });
   shoes(m, T.paper, 'spitz', { long: 0.17, tip: 0.016 });
+  // Sein Herz hängt noch drin, Fleischreste am Schädel, Einschussloch, Nägel
+  m.add(new Form(0.014).ball([0.012, 1.285, 0.012], [0.03, 0.036, 0.028]).ball([-0.008, 1.3, 0.008], [0.02, 0.022, 0.02]).tube([[0.018, 1.315, 0.004, 0.009], [0.022, 1.345, -0.004, 0.008], [0.004, 1.362, -0.012, 0.007]]).tube([[-0.004, 1.318, 0.006, 0.007], [-0.018, 1.345, 0, 0.006]]), { ...blut, bones: ['chest'], h: 0.0042, tris: 420 }); faeden(m, [[0.012, 1.25, 0.018, 0.09], [-0.004, 1.262, 0.012, 0.05]], ['chest', 'spine']); darm(m, [[0.03, 1.13, 0.03], [-0.03, 1.115, 0.045], [0.028, 1.095, 0.052], [-0.026, 1.075, 0.05], [0.024, 1.055, 0.056], [-0.01, 1.03, 0.06]], 0.0115, ['spine', 'hips']);
+  klecks(m, f, [[[-0.055, 1.6, 0.05], 0.015], [[0.05, 1.71, 0.05], 0.014], [[0.0, 1.585, 0.1], 0.009]], [H]); klecks(m, jaw, [[[0.03, 1.545, 0.07], 0.012], [[-0.045, 1.56, 0.03], 0.013]], [J]); for (const [a, b] of [[[0.052, 1.6, 0.02], [0.05, 1.572, 0.018]], [[-0.054, 1.602, 0.016], [-0.051, 1.57, 0.02]], [[-0.05, 1.6, 0.034], [-0.046, 1.566, 0.036]]]) m.add(K.tube([[...a, 0.0042], [...V.add(V.mix(a, b, 0.5), [a[0] * 0.05, 0, 0.002]), 0.0028], [...b, 0.0042]], 6), { ...blut, bones: [H, J], line: 0.5 });
+  m.at([-0.03, 1.7, 0.068], [-32, -24, 0], () => { m.add(K.cyl(0.0078, 0.0016, 12, 0.0003), { tone: T.ink, bones: H, line: 0 }, [0, 0, 0.003], [90, 0, 0]); for (let i = 0; i < 6; i++) { const a = i * 1.05 + 0.3, l = 0.022 + 0.008 * (i % 2); m.stroke(null, [[Math.cos(a) * 0.007, Math.sin(a) * 0.007, 0.0035], [Math.cos(a + 0.25) * l * 0.6, Math.sin(a + 0.25) * l * 0.6, 0.0024], [Math.cos(a) * l, Math.sin(a) * l, -0.0005]], 0.0026, st(T.white, { n: [0, 0, 1], seg: 2 })); } }); nagel(m, [0.062, 1.69, 0.0], [1, 0.3, 0.1], 0.02); nagel(m, [0.06, 1.672, -0.03], [1, 0.1, -0.3], 0.024); klecks(m, c, [[[0.105, 1.3, 0.05], 0.018], [[-0.11, 1.28, 0.03], 0.02]], TORSO);
   return m;
 }
 
@@ -254,6 +291,10 @@ function baer() {
   hands(m, 'kralle');
   legs(m, fur, [0.056, 0.04, 0.036], { fold: 0.0012, end: 0.07 });
   for (const [S, s] of SIDES) { m.add(K.torus(0.053, 0.0035, 20, 5), { tone: T.ink, bones: 'leg' + S, line: 0 }, [0.075 * s, 0.83, 0.004]); const q = new Form(0.02).ball([0.088 * s, 0.05, 0.02], [0.044, 0.05, 0.062]).ball([0.096 * s, 0.035, 0.085], [0.04, 0.034, 0.05]).box([0.09 * s, -0.05, 0.05], [0.2, 0.054, 0.3], 0.001, { cut: true, k: 0.004 }).rough(0.0022, 40); m.add(q, { tone: fur, bones: 'foot' + S, h: 0.005, tris: 380 }); for (let i = -1; i <= 1; i++) m.add(K.tube([[(0.098 + i * 0.021) * s, 0.036, 0.122, 0.0075], [(0.1 + i * 0.024) * s, 0.032, 0.142, 0.005], [(0.101 + i * 0.026) * s, 0.012, 0.158, 0.0006]], 6), { tone: T.paper, gloss: 0.4, bones: 'foot' + S }); }
+  // Unter dem Fell steckt jemand: Rippen im Bauch, Gedärm in der Naht, menschliches Auge, Maul voll Blut
+  wunde(m, b, [-0.045, 1.09, 0.085], 0.028, 0.044, TORSO, { rippen: 3, rand: fur }); wunde(m, b, [0.05, 1.28, 0.08], 0.022, 0.03, TORSO, { rippen: 2, rand: fur }); darm(m, [[0.018, 1.145, 0.082], [0.034, 1.11, 0.1], [0.012, 1.085, 0.108], [0.036, 1.055, 0.106], [0.016, 1.02, 0.108], [0.03, 0.985, 0.104], [0.022, 0.95, 0.1]], 0.0115, ['spine', 'hips']); klecks(m, b, [[[0.02, 1.2, 0.12], 0.024], [[-0.02, 1.02, 0.12], 0.028], [[0.07, 1.12, 0.07], 0.018]], TORSO);
+  klecks(m, f, [[[0.028, 1.6, 0.12], 0.014], [[-0.03, 1.59, 0.1], 0.016], [[-0.04, 1.615, 0.1], 0.012], [[0.03, 1.7, 0.07], 0.013]], [H]); klecks(m, jaw, [[[0, 1.555, 0.13], 0.017], [[0.026, 1.565, 0.09], 0.012]], [J]); faeden(m, [[0.012, 1.548, 0.112, 0.05], [-0.014, 1.55, 0.108, 0.034], [0.024, 1.555, 0.095, 0.02]], J); kratzer(m, f, [0.012, 1.71, 0.08], [0.066, 1.66, 0.05], 0.0036, [0.004, 0.01, 0], [H]);
+  m.at([-0.062, 1.735, 0.0], [0, 0, 24], () => { m.add(K.tube([[0, -0.02, 0, 0.0012], [0, 0.05, 0, 0.0014]], 5), { tone: T.white, gloss: 1, bones: H, line: 0.6 }); m.add(K.tube([[0, 0.046, 0, 0.0012], [0.02, 0.02, 0.012, 0.0012], [0.012, -0.03, 0.03, 0.0012]], 4), { tone: T.ink, bones: H, line: 0 }); }); nagel(m, [0.03, 1.72, 0.03], [0.3, 1, 0.2], 0.024);
   return m;
 }
 
@@ -291,6 +332,10 @@ function clown() {
   legs(m, T.white, [0.055, 0.04, 0.032], { tones: [T.coal, T.white], end: 0.12 });
   for (const [S, s] of SIDES) m.add(K.sheet((u, v) => { const a = u * 6.2832, q = 0.033 + v * 0.028; return [0.085 * s + Math.sin(a) * q, 0.14 - v * 0.012 + 0.005 * v * Math.sin(a * 10), -0.008 + Math.cos(a) * q]; }, 40, 2, 0.0025), { tone: T.white, bones: 'shin' + S, line: 0.7 });
   shoes(m, T.coal, 'spitz', { long: 0.19, tip: 0.02, curl: true, gloss: 0.9, laces: false });
+  // Das Grinsen ist aufgeschnitten und zugeklammert, blutige Tränen, Nägel als Haarschmuck, Messer im Bauch
+  for (const s of [1, -1]) { seam(m, f, [[0.042 * s, 1.594, 0.068], [0.058 * s, 1.606, 0.05], [0.064 * s, 1.626, 0.03], [0.066 * s, 1.645, 0.012]], 6, 0.0052, rot({ len: 0.0085 })); m.stroke(f, [[0.03 * s, 1.626, 0.08], [0.031 * s, 1.6, 0.075], [0.03 * s, 1.55, 0.07]], 0.0062, rot()); m.stroke(f, [[0.04 * s, 1.627, 0.08], [0.0425 * s, 1.61, 0.075], [0.0415 * s, 1.588, 0.07]], 0.0044, rot()); nagel(m, [0.03 * s, 1.725, 0.045], [0.5 * s, 1, 0.45], 0.026); nagel(m, [0.012 * s, 1.722, 0.062], [0.2 * s, 0.8, 0.8], 0.02); }
+  klecks(m, f, [[[0.008, 1.55, 0.1], 0.015], [[-0.03, 1.57, 0.08], 0.012], [[0.02, 1.7, 0.08], 0.011]], [H]); faeden(m, [[0.012, 1.545, 0.08, 0.042], [-0.02, 1.553, 0.072, 0.028]], J); klecks(m, bl, [[[0.05, 1.33, 0.1], 0.026], [[0.075, 1.16, 0.09], 0.03], [[0.03, 1.05, 0.1], 0.024], [[0.09, 1.24, 0.05], 0.014]], TORSO); klecks(m, br, [[[-0.05, 1.3, 0.1], 0.02], [[-0.07, 1.1, 0.09], 0.022]], TORSO);
+  wunde(m, bl, [0.055, 1.1, 0.075], 0.017, 0.012, TORSO, { fetzen: 0 }); m.at([0.058, 1.102, 0.072], [96, 14, 0], () => { m.add(K.prism([[-0.0085, -0.02], [0.0085, -0.02], [0.0085, 0.034], [-0.0085, 0.034]], 0.003, 0.001), { tone: T.white, gloss: 1, bones: ['spine', 'hips'] }); m.add(K.box(0.03, 0.006, 0.011, 0.002), { tone: T.mid, gloss: 0.7, bones: ['spine', 'hips'] }, [0, 0.036, 0]); m.add(K.tube([[0, 0.038, 0, 0.0085], [0, 0.066, 0, 0.0075], [0, 0.092, 0, 0.0092]], 8), { tone: T.ink, bones: ['spine', 'hips'] }); });
   return m;
 }
 
@@ -320,7 +365,7 @@ function graf() {
   for (let i = 0; i < 5; i++) for (let k = -2; k <= 2; k++) if (k) m.stroke(v, [[k * 0.024, 1.3 - i * 0.058, 0.13], [k * 0.024 + 0.008, 1.285 - i * 0.058, 0.13], [k * 0.024, 1.27 - i * 0.058, 0.13], [k * 0.024 - 0.008, 1.285 - i * 0.058, 0.13], [k * 0.024, 1.3 - i * 0.058, 0.13]], 0.002, st(T.grey, { bones: TORSO, even: true, seg: 1 }));
   buttons(m, v, [1.25, 1.2, 1.15, 1.1, 1.05].map(y => [0, y, 0.13]), 0.0065, { tone: T.paper, gloss: 0.8, bones: TORSO, line: 0.5 });
   m.add(K.tube([[0.004, 1.15, 0.092, 0.0022], [0.034, 1.115, 0.088, 0.0022], [0.066, 1.125, 0.065, 0.0022]], 5), { tone: T.white, gloss: 0.8, bones: TORSO, line: 0.5 });
-  for (let i = 0; i < 4; i++) m.add(K.sheet((u, w) => [(u - 0.5) * (0.05 + i * 0.008) * (0.7 + w * 0.5), 1.425 - i * 0.03 - w * 0.045, 0.062 + i * 0.008 + 0.012 * w + 0.007 * Math.sin(u * 15 + i) * w], 10, 3, 0.003), { tone: T.white, bones: ['chest', 'neck'] });
+  for (let i = 0; i < 4; i++) m.add(K.sheet((u, w) => [(u - 0.5) * (0.05 + i * 0.008) * (0.7 + w * 0.5), 1.425 - i * 0.03 - w * 0.045, 0.084 + i * 0.0085 + 0.012 * w + 0.007 * Math.sin(u * 15 + i) * w], 10, 3, 0.003), { tone: T.white, bones: ['chest', 'neck'] });
   m.add(K.ball(0.0085, 10), { tone: T.ink, gloss: 1, bones: 'chest' }, [0, 1.425, 0.072]);
   m.add(K.sheet((u, w) => { const a = (48 + 264 * u) * Math.PI / 180, r = 0.068 + w * 0.052 + 0.012 * Math.cos(a) * w, up = 0.13 + 0.035 * Math.cos((u - 0.5) * 6.28 * 1.0) - (Math.abs(u - 0.5) > 0.42 ? 0.0 : 0.02); return [Math.sin(a) * r * 1.12, 1.4 + w * up, Math.cos(a) * r + 0.004]; }, 26, 5, 0.006), { tone: T.coal, bones: ['chest', 'neck'], sharp: 3 });
   const cape = [[1.405, 0.095, 0.07, 0.004], [1.33, 0.178, 0.092, -0.01], [1.05, 0.205, 0.13, -0.03], [0.65, 0.24, 0.17, -0.045], [0.24, 0.285, 0.21, -0.055]];
@@ -331,6 +376,11 @@ function graf() {
   hands(m, 'kralle', 0.02);
   legs(m, T.coal, [0.055, 0.037, 0.034], { end: 0.13, tris: 480 });
   shoes(m, T.ink, 'spitz', { long: 0.17, tip: 0.017, gloss: 0.9 });
+  // Frisch gespeist: Lefzen, Jabot und Weste voll, am Kiefer fehlt das Fell, Kette aus Fingern
+  klecks(m, f, [[[0.022, 1.6, 0.19], 0.015], [[-0.024, 1.605, 0.17], 0.017], [[0.03, 1.61, 0.13], 0.014], [[0.0, 1.63, 0.2], 0.009]], [H]); klecks(m, jaw, [[[0.01, 1.565, 0.19], 0.014], [[-0.02, 1.57, 0.14], 0.016], [[0.02, 1.57, 0.12], 0.013]], [J]); faeden(m, [[0.012, 1.562, 0.178, 0.055], [-0.012, 1.562, 0.165, 0.036], [0.02, 1.566, 0.14, 0.024], [-0.018, 1.57, 0.2, 0.03]], J);
+  wunde(m, f, [-0.058, 1.612, 0.062], 0.016, 0.02, [H], { rand: fur }); for (let i = 0; i < 5; i++) m.add(K.tube([[-0.0665 - 0.001 * i, 1.614, 0.05 + i * 0.0062, 0.0026], [-0.0665 - 0.001 * i, 1.604, 0.05 + i * 0.0062, 0.0022]], 5), { tone: T.white, bones: H, line: 0.5 }); kratzer(m, f, [0.014, 1.7, 0.07], [0.056, 1.66, 0.085], 0.0034, [0.002, 0.009, 0], [H]);
+  for (const [x, y, z, r] of [[0.004, 1.4, 0.1, 0.017], [-0.016, 1.365, 0.114, 0.02], [0.018, 1.345, 0.12, 0.015], [0, 1.315, 0.127, 0.017]]) m.add(new Form(0.002).ball([x, y, z], [r, r * 1.15, 0.0045]).tube([[x + r * 0.3, y, z, 0.004], [x + r * 0.3, y - r * 2, z + 0.004, 0.0022]]).rough(0.002, 160), { ...blut, bones: ['chest', 'neck'], h: 0.0032, tris: 130, line: 0 }); klecks(m, v, [[[0.03, 1.23, 0.13], 0.024], [[-0.03, 1.16, 0.13], 0.028], [[0.05, 1.08, 0.12], 0.018]], TORSO);
+  for (let i = 0; i < 5; i++) { const a = (i / 4 - 0.5) * 1.5, x = Math.sin(a) * 0.105, y = 1.3 - 0.05 * Math.cos(a), z = 0.05 + 0.07 * Math.cos(a); m.add(K.tube([[x, y + 0.004, z, 0.0056], [x * 1.02, y - 0.018, z + 0.004, 0.0058], [x * 1.03, y - 0.036, z + 0.001, 0.0044]], 7), { tone: T.white, bones: ['chest', 'spine'], line: 0.7 }); m.add(K.ball(0.0058, 7), { ...blut, bones: ['chest', 'spine'], line: 0 }, [x, y + 0.005, z]); }
   return m;
 }
 
@@ -349,7 +399,7 @@ function glubsch() {
   m.add(br, { tone: T.light, gloss: 0.5, bones: H, h: 0.003, tris: 1900 });
   m.add(K.tube(Array.from({ length: 17 }, (_, i) => { const a = i / 16 * 6.283; return [Math.sin(a) * 0.0685, 1.68 + 0.002 * Math.sin(a * 5), Math.cos(a) * 0.078 + 0.01, 0.0042 + 0.001 * Math.sin(a * 7)]; }), 6, { n: 1 }), { tone: T.white, bones: H });
   for (let i = 0; i < 9; i++) { const a = i * 0.7 + 0.3; m.stroke(f, [[Math.sin(a) * 0.07, 1.672, Math.cos(a) * 0.08 + 0.01], [Math.sin(a) * 0.075, 1.662, Math.cos(a) * 0.085 + 0.01]], 0.0022, st(skin)); }
-  for (const [x, l] of [[0.03, 0.05], [-0.045, 0.075], [0.052, 0.03]]) m.stroke(f, [[x, 1.676, 0.08], [x * 1.06, 1.676 - l * 0.5, 0.09], [x * 1.04, 1.676 - l, 0.09]], 0.0055, { tone: T.ink, under: T.ink, bones: H });
+  for (const [x, l] of [[0.03, 0.05], [-0.045, 0.075], [0.052, 0.03]]) m.stroke(f, [[x, 1.676, 0.08], [x * 1.06, 1.676 - l * 0.5, 0.09], [x * 1.04, 1.676 - l, 0.09]], 0.0055, { tone: T.ink, under: T.ink, kindBlood: 1, bones: H });
   eye(m, 'eyeL', [0.036, 1.636, 0.082], 0.0265, { dir: [0.12, 0.04, 1], pupil: 0.21, veins: 9, lid: T.light, open: 0.62, low: 0.68, tilt: -8 }); eye(m, 'eyeR', [-0.034, 1.632, 0.074], 0.0165, { dir: [-0.15, -0.08, 1], pupil: 0.33, veins: 6, lid: T.light, open: 0.2, tilt: -14 });
   for (const s of [1, -1]) for (let i = 0; i < 3; i++) m.stroke(f, [[0.018 * s, 1.604 - i * 0.005, 0.09], [0.036 * s, 1.601 - i * 0.007, 0.08], [0.054 * s, 1.609 - i * 0.007, 0.06]], 0.002, st(skin));
   m.stroke(f, [[0.026, 1.575, 0.08], [0.033, 1.555, 0.07], [0.028, 1.535, 0.065]], 0.002, st(skin)); m.stroke(f, [[-0.026, 1.575, 0.08], [-0.033, 1.555, 0.07], [-0.028, 1.535, 0.065]], 0.002, st(skin));
@@ -365,6 +415,10 @@ function glubsch() {
   hands(m, 'binde', 0.02);
   legs(m, skin, [0.044, 0.031, 0.024], { fold: 0, end: 0.05, flare: 1, tris: 460, shape: (q, s) => q.ball([0.08 * s, 0.5, 0.022], [0.032, 0.036, 0.034], { k: 0.02 }) });
   for (const [S, s] of SIDES) { const q = new Form(0.02).cone([0.085 * s, 0.05, -0.025], [0.09 * s, 0.045, 0.05], 0.03, 0.03).cone([0.09 * s, 0.04, 0.05], [0.1 * s, 0.028, 0.135], 0.031, 0.022).box([0.09 * s, -0.05, 0.05], [0.2, 0.051, 0.3], 0.001, { cut: true, k: 0.003 }); m.add(q, { tone: T.light, bones: 'foot' + S, h: 0.005, tris: 300 }); for (let i = 0; i < 8; i++) m.stroke(q, [[0.05 * s, 0.03, -0.03 + i * 0.022], [0.092 * s, 0.11, -0.02 + i * 0.022 + (i % 2 ? 0.01 : -0.006)], [0.135 * s, 0.03, -0.03 + i * 0.022]], 0.0018, st(T.light, { bones: 'foot' + S })); for (let i = 0; i < 3; i++) m.stroke(new Form(0).tube([[0.083 * s, 0.32, -0.002, 0.031], [0.085 * s, 0.06, -0.01, 0.026]]), [[0.05 * s, 0.1 + i * 0.02, 0.04], [0.085 * s, 0.108 + i * 0.022, 0.05], [0.12 * s, 0.1 + i * 0.024, 0.04]], 0.0022, st(skin, { bones: 'shin' + S })); }
+  // Elektroden und Blut am Hirn, zugenähter Mundwinkel, Nasenbluten, Bissloch in der Jacke
+  for (const [x, z] of [[0.028, 0.035], [-0.03, 0.02], [0.024, -0.02]]) { m.add(K.tube([[x, 1.722, z, 0.0022], [x * 1.25, 1.758, z, 0.0022]], 6), { tone: T.light, gloss: 0.9, bones: H, line: 0.6 }); m.add(K.ball(0.0052, 8), { tone: T.ink, gloss: 0.8, bones: H }, [x * 1.25, 1.76, z]); m.add(K.tube([[x * 1.25, 1.762, z, 0.0016], [x * 2.2, 1.775, z - 0.03, 0.0016], [x * 2.3, 1.7, z - 0.09, 0.0016], [x * 1.2, 1.56, -0.075, 0.0016], [x * 0.8, 1.43, -0.05, 0.0016]], 5, { n: 5 }), { tone: T.ink, bones: [H, 'neck'], line: 0 }); }
+  klecks(m, br, [[[0.03, 1.74, 0.03], 0.016], [[-0.03, 1.73, 0.03], 0.018], [[0.01, 1.73, -0.04], 0.018], [[-0.02, 1.7, 0.09], 0.013]], [H]); klecks(m, f, [[[0.045, 1.665, 0.08], 0.014], [[-0.05, 1.655, 0.07], 0.018], [[0.0, 1.535, 0.09], 0.013]], [H]); for (const s of [1, -1]) m.stroke(f, [[0.0055 * s, 1.594, 0.12], [0.007 * s, 1.58, 0.12], [0.009 * s, 1.545, 0.11]], 0.0046, rot()); seam(m, f, [[0.024, 1.553, 0.08], [0.036, 1.558, 0.07], [0.046, 1.572, 0.05]], 5, 0.0032, rot({ len: 0.007 }));
+  wunde(m, b, [-0.055, 1.255, 0.08], 0.026, 0.027, TORSO, { rippen: 2, rand: T.white }); wunde(m, b, [0.05, 1.04, 0.075], 0.02, 0.018, TORSO, { rand: T.white }); klecks(m, b, [[[0.0, 1.36, 0.1], 0.03], [[0.03, 1.25, 0.12], 0.02], [[-0.05, 1.15, 0.11], 0.028], [[0.06, 1.15, 0.1], 0.016], [[0, 1.2, -0.12], 0.03]], TORSO);
   return m;
 }
 

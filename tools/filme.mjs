@@ -1,0 +1,46 @@
+// Kurze Filme für die Erklärung vor jedem Minispiel: node tools/filme.mjs [Namensteil …] [--bogen]
+// Bots spielen, die Zeit läuft in festen Schritten, jedes Bild wird mit WebCodecs verpackt. Ergebnis: assets/filme/<name>.webm
+import { start } from './probe.mjs'; import { mkdirSync, writeFileSync, statSync } from 'node:fs'; import { filmName } from './filmname.mjs';
+const arg = process.argv.slice(2), bogen = arg.includes('--bogen'), want = arg.filter(a => !a.startsWith('--')); mkdirSync('assets/filme', { recursive: true }); mkdirSync('tmp', { recursive: true });
+/** Einstellungen je Spiel: ab (Spielzeit, ab der gedreht wird), dann Kameras: [Versatz zum Platz x, y, z, Ziel x, y, z, Öffnung]. folge: Kamera läuft mit der Figur mit. wer: Platz, dem sie zusieht */
+export const DREH = {
+  _: { ab: 7, k: [[1.0, 2.0, 1.9, -0.1, 1.15, -2.2, 52], [-1.5, 1.75, -0.4, 0.1, 1.2, -0.7, 60]] },
+};
+const drehbuch = await import('./drehbuch.mjs').then(m => m.default, () => ({}));
+const seite = async s => {
+  const p = await s.b.newPage(); p.on('pageerror', e => console.log('  [Seite]', (e.stack ?? e.message).slice(0, 400)));
+  await p.evaluateOnNewDocument(() => { const jetzt = performance.now.bind(performance), raf = requestAnimationFrame.bind(window), F = window.FILM = { an: false, t: 0, cbs: [] }; performance.now = () => F.an ? F.t : jetzt(); window.requestAnimationFrame = f => F.an ? (F.cbs.push(f), F.cbs.length) : raf(f); F.los = () => { F.t = jetzt(); F.an = true; }; F.schritt = async ms => { F.t += ms; const c = F.cbs; F.cbs = []; for (const f of c) f(F.t); await new Promise(r => { const m = new MessageChannel(); m.port1.onmessage = r; m.port2.postMessage(0); }); }; });
+  await p.goto(s.url + 'index.html?probe'); await p.waitForFunction(() => document.title === 'fertig', { timeout: 20000 }); return p;
+};
+const s0 = await start({ w: 640, h: 360 }), p0 = await seite(s0), namen = await p0.evaluate(() => P.namen); await p0.close();
+const liste = namen.map((n, i) => [n, i]).filter(([n]) => !want.length || want.some(w => n.toLowerCase().includes(w.toLowerCase()))); let summe = 0;
+const arbeiter = async () => { const s = await start({ port: s0.port, w: 640, h: 360 }); while (liste.length) {
+  const [n, i] = liste.shift(), D = { ...DREH._, ...drehbuch[n] }, p = await seite(s), t0 = Date.now();
+  const r = await p.evaluate(async (i, D, bogen) => {
+    const THREE = await import('three'), W = P.G.W, FPS = 24, SUB = 3, DAUER = D.dauer ?? 7.5, schnitt = 0.32; P.zu(); P.leute.zeigMich = true; P.leute.showNames = false; P.rig.hideHands = true; W.renderer.setPixelRatio(1); W.renderer.setSize(640, 360, false); dispatchEvent(new Event('resize'));
+    P.spiel(i, { schnell: true, seed: D.seed ?? 5 }); await new Promise(r => setTimeout(r, 300)); FILM.los(); let n = 0; while (!(P.g?.running && P.g.t >= D.ab) && n++ < 6000) await FILM.schritt(1000 / 40); if (!P.g?.running) return { fehler: 'kam nicht ins Spiel' };
+    P.g.hud.visible = false; const cam = new THREE.PerspectiveCamera(50, 16 / 9, 0.06, 600), wer = D.wer ?? 0, slot = P.g.players[wer] ?? 0, f = P.leute.f[slot], st = P.g.st[slot], bilder = [], chunks = [], c2 = document.createElement('canvas'); c2.width = 640; c2.height = 360; const g = c2.getContext('2d', { willReadFrequently: false }), rt = document.querySelector('#bild'); let desc = null;
+    const enc = new VideoEncoder({ output: (c, m) => { const b = new Uint8Array(c.byteLength); c.copyTo(b); chunks.push({ t: c.timestamp / 1000, key: c.type === 'key', b }); desc ??= m?.decoderConfig; }, error: e => { bilder.fehler = String(e); } }); enc.configure({ codec: 'vp09.00.21.08', width: 640, height: 360, bitrate: D.rate ?? 300000, framerate: FPS, latencyMode: 'quality' });
+    const N = Math.round(DAUER * FPS), K = D.k, weich = new THREE.Vector3(), ort = new THREE.Vector3(), Q = new THREE.Quaternion(), yaw = st.rotation.y; let erst = true; const alt = W.renderer.render.bind(W.renderer); W.renderer.render = () => {};
+    for (let b = 0; b < N; b++) {
+      for (let q = 0; q < SUB; q++) await FILM.schritt(1000 / FPS / SUB); const t = b / FPS, je = DAUER / K.length, k = Math.min(K.length - 1, Math.floor(t / je)), u = (t - k * je), C = K[k]; if (C[7] !== undefined && false) void 0;
+      if (D.folge) { P.leute.head(slot, ort); ort.y = Math.max(ort.y - 1.6, D.tief ?? st.position.y - 0.4); } else st.getWorldPosition(ort); if (erst) { weich.copy(ort); erst = false; } weich.lerp(ort, D.folge ? 0.35 : 1); const R = v => v.applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw).add(weich);
+      cam.fov = C[6] ?? 50; const fahrt = 1 - 0.07 * u / je; cam.position.copy(R(new THREE.Vector3(C[0] * fahrt, C[1], C[2] * fahrt))); cam.lookAt(R(new THREE.Vector3(C[3], C[4], C[5]))); cam.updateProjectionMatrix(); cam.updateMatrixWorld(true); W.scene.updateMatrixWorld(); alt(W.scene, cam);
+      g.drawImage(rt, 0, 0, 640, 360); // Schnitt mit Lochblende
+      const a = Math.min(1, Math.min(u, je - u) / schnitt); if (a < 1) { g.fillStyle = '#080808'; g.beginPath(); g.rect(0, 0, 640, 360); g.moveTo(320 + Math.max(0, a) * 375, 180); g.arc(320, 180, Math.max(0, a) * 375, 0, 7, true); g.fill('evenodd'); }
+      const v = new VideoFrame(c2, { timestamp: Math.round(b * 1e6 / FPS), duration: Math.round(1e6 / FPS) }); enc.encode(v, { keyFrame: b % 48 === 0 }); v.close(); while (enc.encodeQueueSize > 6) await new Promise(r => setTimeout(r, 2));
+      if (bogen && [0.25, 0.75].some(x => b === Math.round((k + x) * je * FPS))) bilder.push(c2.toDataURL('image/jpeg', 0.8));
+    }
+    await enc.flush(); chunks.sort((a, b) => a.t - b.t);
+    // WebM von Hand: ein Kopf, eine Spur, je zwei Sekunden ein Abschnitt
+    const O = [], zahl = (v, n) => { const o = []; for (let i = n - 1; i >= 0; i--) o.push(Math.floor(v / 2 ** (8 * i)) & 255); return o; }, groesse = n => n < 127 ? [0x80 | n] : n < 16383 ? [0x40 | n >> 8, n & 255] : n < 2097151 ? [0x20 | n >> 16, n >> 8 & 255, n & 255] : [0x10 | n >> 24, n >> 16 & 255, n >> 8 & 255, n & 255], el = (id, d) => { const L = d.reduce((a, x) => a + (x.length ?? 1), 0); return [Uint8Array.from([...id, ...groesse(L)]), ...d.map(x => x instanceof Uint8Array ? x : Uint8Array.from(Array.isArray(x) ? x : [x]))]; }, str = s => [...s].map(c => c.charCodeAt(0)), f64 = v => { const b = new Uint8Array(8); new DataView(b.buffer).setFloat64(0, v); return b; };
+    O.push(...el([0x1A, 0x45, 0xDF, 0xA3], [...el([0x42, 0x86], [[1]]), ...el([0x42, 0xF7], [[1]]), ...el([0x42, 0xF2], [[4]]), ...el([0x42, 0xF3], [[8]]), ...el([0x42, 0x82], [str('webm')]), ...el([0x42, 0x87], [[4]]), ...el([0x42, 0x85], [[2]])]));
+    const info = el([0x15, 0x49, 0xA9, 0x66], [...el([0x2A, 0xD7, 0xB1], [zahl(1000000, 3)]), ...el([0x44, 0x89], [f64(N / FPS * 1000)]), ...el([0x4D, 0x80], [str('G')]), ...el([0x57, 0x41], [str('G')])]), spur = el([0x16, 0x54, 0xAE, 0x6B], el([0xAE], [...el([0xD7], [[1]]), ...el([0x73, 0xC5], [[1]]), ...el([0x83], [[1]]), ...el([0x86], [str('V_VP9')]), ...el([0x23, 0xE3, 0x83], [zahl(Math.round(1e9 / FPS), 4)]), ...el([0xE0], [...el([0xB0], [zahl(640, 2)]), ...el([0xBA], [zahl(360, 2)])])])), cl = [], cues = []; let pos = [...info, ...spur].reduce((a, x) => a + x.length, 0);
+    for (let i = 0; i < chunks.length;) { const T = Math.round(chunks[i].t), B = [...el([0xE7], [zahl(T, 3)])]; do { const c = chunks[i++], d = Math.round(c.t) - T; B.push(...el([0xA3], [[0x81, d >> 8 & 255, d & 255, c.key ? 0x80 : 0], c.b])); } while (i < chunks.length && !chunks[i].key); const E = el([0x1F, 0x43, 0xB6, 0x75], B); cues.push([T, pos]); cl.push(...E); pos += E.reduce((a, x) => a + x.length, 0); }
+    const cu = el([0x1C, 0x53, 0xBB, 0x6B], cues.flatMap(([T, P]) => el([0xBB], [...el([0xB3], [zahl(T, 3)]), ...el([0xB7], [...el([0xF7], [[1]]), ...el([0xF1], [zahl(P, 4)])])]))); O.push(...el([0x18, 0x53, 0x80, 0x67], [...info, ...spur, ...cl, ...cu])); const blob = new Blob(O), buf = new Uint8Array(await blob.arrayBuffer()); let s = ''; for (let i = 0; i < buf.length; i += 32768) s += String.fromCharCode(...buf.subarray(i, i + 32768));
+    // Gegenprobe: lässt sich der Film abspielen?
+    FILM.an = false; const v = document.createElement('video'); v.muted = true; v.src = URL.createObjectURL(new Blob([buf], { type: 'video/webm' })); const ok = await new Promise(r => { v.onloadeddata = () => r([v.videoWidth, v.duration]); v.onerror = () => r(v.error?.message ?? 'Fehler'); setTimeout(() => r('keine Antwort'), 4000); }); return { d: btoa(s), bilder, ok, fehler: bilder.fehler, f: window.fehler.slice(0, 2) };
+  }, i, D, bogen).catch(e => ({ fehler: e.message }));
+  if (r.d) { const z = `assets/filme/${filmName(n)}.webm`; writeFileSync(z, Buffer.from(r.d, 'base64')); summe += statSync(z).size; r.bilder?.forEach((b, k) => writeFileSync(`tmp/film-${String(i).padStart(2, '0')}-${k}.jpg`, Buffer.from(b.split(',')[1], 'base64'))); }
+  console.log(`${r.fehler || !Array.isArray(r.ok) ? 'FEHLER' : 'gut   '} ${n.padEnd(20)} ${((r.d?.length ?? 0) * 0.75 / 1024).toFixed(0)} KB  ${JSON.stringify(r.ok ?? '')} ${r.fehler ?? ''} ${(r.f ?? []).join(' ')} ${((Date.now() - t0) / 1000).toFixed(0)}s`); await p.close(); } await s.stop(); };
+await Promise.all(Array.from({ length: Math.min(4, liste.length) }, arbeiter)); await s0.stop(); console.log((summe / 1048576).toFixed(1) + ' MB'); process.exit();

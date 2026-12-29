@@ -5,7 +5,7 @@ import { W, tick, v3, damp, wrap, rand } from '../kern/welt.js';
 import { rig } from '../kern/rig.js';
 import { net } from '../netz/netz.js';
 import { voice } from '../netz/stimme.js';
-import { belt, cigModel, lighterModel, breath } from '../kern/guertel.js';
+import { belt, cigModel, jointModel, inFinger, lighterModel, breath } from '../kern/guertel.js';
 import { fx } from '../kern/effekte.js';
 import { Label } from '../kern/text.js';
 import { Figur, GEST, WHO } from './figur.js';
@@ -68,13 +68,17 @@ class Leute {
     const p = net.poses.get(i); if (!p) return; const k = f.snap || P.set(...p.pos).distanceTo(f.position) > 3 ? 1e3 : 15; f.snap = false; const e = 1 - Math.exp(-k * dt); P.set(...p.pos); f.position.lerp(P, e); f.rotation.y += wrap(p.yaw - f.rotation.y) * e; f.head.p.lerp(P.set(...p.head), e); f.head.q.slerp(Q.set(...p.headQ), e);
     for (const n of ['L', 'R']) { const h = f.hand[n]; h.p.lerp(P.set(...p[n]), e); h.q.slerp(Q.set(...p[n + 'Q']), e); } f.hand.L.pose = p.pl; f.hand.R.pose = p.pr; f.sit = p.sit; f.extra = p.extra;
   }
-  /** Zigarette und Feuerzeug der anderen: Zustand steckt in den Zusatzwerten der Haltung */
+  /** Rauchzeug und Augen der anderen: Zustand steckt in den Zusatzwerten der Haltung (belt.extra) */
   _smoke(f, dt) {
-    const x = f.extra ?? [0, 0, 0, 0], st = Math.round(x[0]), li = Math.round(x[2]);
-    if ((f.cig?.stage ?? 0) !== st) { if (f.cig) f.hold('L', f.keepL ?? null); f.cig = null; if (st) { const c = cigModel(st, st === 3 ? 0 : x[1]); c.stage = st; c.position.set(0, 0.012, -0.075); c.rotation.set(1.05, 0, 0); f.hold('L', c, 'kippe'); f.cig = c; } } else if (f.cig && Math.abs(f.cigLeft - x[1]) > 0.01) f.cig.setLeft(st === 3 ? 0 : x[1]); f.cigLeft = x[1];
-    if ((f.lit ?? 0) !== li) { if (!f.fire || !li) { if (f.fire) f.hold('R', null); f.fire = null; if (li) { f.fire = lighterModel(); f.fire.position.set(-0.006, 0.002, -0.015); f.fire.rotation.set(-0.5, Math.PI, 0); f.hold('R', f.fire); } } if (f.fire) f.fire.flame.visible = li === 2; f.lit = li; }
-    if (st >= 2) { f.curl = (f.curl ?? 0) - dt; if (f.curl <= 0) { f.curl = 0.2; fx.smoke(f.cig.ember.getWorldPosition(v3()), v3(0, 0.13, 0), 0.016, 1.8, 0.88, 0.4); } }
-    if (x[3] > 0) { f.puff = (f.puff ?? 0) - dt; if (f.puff <= 0) { f.puff = 0.06; const q = f.getWorldQuaternion(Q).multiply(f.head.q).clone(); breath(this.head(net.slots.indexOf(net.slots[this.f.indexOf(f)])).add(v3(0, -0.1, -0.1).applyQuaternion(q)), v3(0, -0.12, -1).applyQuaternion(q)); } }
+    const x = f.extra ?? [0, 1, 0, 0, 0, 1], li = Math.round(x[2] ?? 0), R = f.rauch ??= { L: null, R: null }; 
+    for (const [n, a, b] of [['L', 0, 1], ['R', 4, 5]]) {
+      const st = Math.round(x[a] ?? 0), rest = x[b] ?? 1, j = st > 3, s = j ? st - 3 : st; let r = R[n];
+      if ((r?.st ?? 0) !== st) { if (r && !(st && (r.st > 3) === j)) { f.hold(n, null); r = R[n] = null; } if (st && !r) { const c = inFinger((j ? jointModel : cigModel)(s, s === 3 ? 0 : rest), -0.075); f.hold(n, c, 'kippe'); r = R[n] = { c, rest, curl: 0 }; } if (r) { r.st = st; r.c.brennt(s >= 2); } }
+      if (r && Math.abs(r.rest - rest) > 0.01) { r.c.setLeft(s === 3 ? 0 : rest); r.rest = rest; } if (r && s >= 2) { r.curl -= dt; if (r.curl <= 0) { r.curl = 0.2; fx.smoke(r.c.ember.getWorldPosition(v3()), v3(0, 0.13, 0), j ? 0.024 : 0.016, 1.8, 0.88, 0.4); } }
+    }
+    if ((f.lit ?? 0) !== li) { const n = li > 2 ? 'L' : 'R'; if (f.fire && (!li || f.fire.n !== n)) { f.hold(f.fire.n, null); f.fire = null; } if (li && !f.fire) { f.fire = lighterModel(); f.fire.n = n; f.fire.position.set(n === 'L' ? 0.006 : -0.006, 0.002, -0.015); f.fire.rotation.set(-0.5, Math.PI, 0); f.hold(n, f.fire); } if (f.fire) f.fire.flame.visible = li % 2 === 0; f.lit = li; }
+    const z = Math.round(x[3] ?? 0); f.rot = Math.floor(z / 2) / 20;
+    if (z % 2) { f.puff = (f.puff ?? 0) - dt; if (f.puff <= 0) { f.puff = 0.06; const q = f.getWorldQuaternion(Q).multiply(f.head.q).clone(); breath(this.head(this.f.indexOf(f)).add(v3(0, -0.1, -0.1).applyQuaternion(q)), v3(0, -0.12, -1).applyQuaternion(q)); } }
   }
 }
 export const leute = new Leute();

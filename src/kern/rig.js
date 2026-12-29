@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { W, tick, clamp, damp, wrap, v3, sicher } from './welt.js';
 import { O } from './optionen.js';
 import { HandModel } from './hand.js';
-import { allBoards, Board, TITLE } from './text.js';
+import { allBoards, Board, Label, TITLE } from './text.js';
 import { play } from './ton.js';
 
 export const EYE = 1.6;
@@ -22,7 +22,7 @@ class HandState {
   get back() { return v3(0, 1, 0).applyQuaternion(this.quat); }
   buzz(p = 0.5, ms = 40) { try { const h = this.pad?.hapticActuators?.[0]; if (h?.pulse) h.pulse(clamp(p), ms); else this.pad?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: clamp(p) }); } catch { /* ohne Vibration */ } }
   /** Werkzeug in die Hand geben, null räumt es weg. pose: Fingerhaltung dazu */
-  hold(obj, pose = 'griff') { if (this.item) this.item.removeFromParent(); this.item = obj; this.itemPose = pose; if (obj) this.model.mount.add(obj); return obj; }
+  hold(obj, pose = 'griff') { if (this.item) this.item.removeFromParent(); this.item = obj; this.itemPose = pose; if (obj) (pose === 'faust' ? this.model.innen : this.model.mount).add(obj); return obj; }
   _keys(trigger, grip, dt) {
     this.trigger = trigger; this.grip = grip; const t = trigger > (this.held ? 0.35 : 0.6), g = grip > (this.gripHeld ? 0.35 : 0.6), any = t || g;
     this.down = t && !this.held; this.up = !t && this.held; this.held = t; this.gripDown = g && !this.gripHeld; this.gripUp = !g && this.gripHeld; this.gripHeld = g; this.anyDown = any && !this.any; this.anyUp = !any && this.any; this.any = any;
@@ -39,7 +39,7 @@ class Rig extends THREE.Group {
     for (const h of this.hands) { h.model = new HandModel(h.side, O.who); W.scene.add(h.model); h.model.visible = false; h.beam = beam(); W.scene.add(h.beam); }
     this.veil = veil(); this.cam.add(this.veil); this.open = 1; this.center = new THREE.Vector3(0, -0.1, -1);
     const el = W.renderer.domElement;
-    addEventListener('keydown', e => { if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) return; this.keys.add(e.code); if (e.code === 'Escape' || e.code === 'KeyP') this.onMenu?.(); if (/Space|Arrow/.test(e.code)) e.preventDefault(); });
+    addEventListener('keydown', e => { if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) return; this.keys.add(e.code); if (e.code === 'Escape' || e.code === 'KeyP') this.onMenu?.(); if (e.code === 'Tab' && !e.repeat) this.onKarte?.(); if (/Space|Arrow|Tab/.test(e.code)) e.preventDefault(); });
     addEventListener('keyup', e => this.keys.delete(e.code)); addEventListener('blur', () => { this.keys.clear(); this.mouse.l = this.mouse.r = false; });
     el.addEventListener('pointermove', e => { this.mouse.x = e.clientX / innerWidth * 2 - 1; this.mouse.y = 1 - e.clientY / innerHeight * 2; if (this.mouse.r) { this.look.y -= e.movementX * 0.004; this.look.x = clamp(this.look.x - e.movementY * 0.004, -1.4, 1.3); } });
     el.addEventListener('pointerdown', e => { if (e.button === 2) this.mouse.r = true; else this.mouse.l = true; document.activeElement?.blur?.(); }); addEventListener('pointerup', e => { if (e.button === 2) this.mouse.r = false; else this.mouse.l = false; });
@@ -59,6 +59,8 @@ class Rig extends THREE.Group {
     s.addEventListener('inputsourceschange', () => this._notiz('Wechsel')); s.addEventListener('visibilitychange', () => this._notiz('Sicht ' + s.visibilityState));
     s.addEventListener('end', () => { this._notiz('Ende'); this.xr = false; this.hinweis?.removeFromParent(); this.off.position.set(0, 0, 0); this.cam.fov = 75; this.cam.updateProjectionMatrix(); dispatchEvent(new Event('resize')); this.onLeave?.(); });
     await W.renderer.xr.setSession(s); this.xr = true; this.fit = 0.7; // kurz warten, bis die Kopflage stimmt
+    // Meta-Taste lange gedrückt: Die Brille hat vorn neu festgelegt. Sitz und Blick ziehen nach.
+    W.renderer.xr.getReferenceSpace()?.addEventListener?.('reset', () => { this._notiz('Neu ausgerichtet'); this.nachReset = 3; });
     // Nicht darauf warten: Manche Brillen antworten hier nie.
     try { const r = [...(s.supportedFrameRates ?? [])].filter(f => f <= 90.5), m = Math.max(...r); if (r.length && s.frameRate !== m) s.updateTargetFrameRate(m)?.catch?.(() => {}); } catch { /* bleibt beim Standard */ }
   }
@@ -85,6 +87,7 @@ class Rig extends THREE.Group {
   /** Den Spieler so hinstellen, dass der Kopf über p steht. yaw: Blickrichtung (null = behalten) */
   place(p, yaw = null) {
     if (yaw !== null) { if (this.xr) { this.cam.updateMatrix(); const l = Math.atan2(this.cam.matrix.elements[8], this.cam.matrix.elements[10]); this.rotation.set(0, yaw - l, 0); } else { this.rotation.set(0, yaw, 0); this.look.y = 0; this.look.x = -0.12; } }
+    if (yaw !== null) { this.stand = { p: v3(p.x, p.y, p.z), yaw }; this.neu = true; }
     this.position.set(p.x, p.y, p.z); this.updateMatrixWorld(true);
     const h = A.setFromMatrixPosition(this.cam.matrixWorld); this.position.x += p.x - h.x; this.position.z += p.z - h.z; this.updateMatrixWorld(true); for (const x of this.hands) x.hist.length = 0;
   }
@@ -92,9 +95,13 @@ class Rig extends THREE.Group {
   size(k) { this.scale.setScalar(k); this.updateMatrixWorld(true); for (const h of this.hands) { h.hist.length = 0; h.k = k; } }
   /** Auf einen Sitz setzen, der sich bewegt. Die jetzige Blickrichtung zeigt danach nach vorn. lift: Boden unter dem Sitzraum */
   seatOn(obj, lift = -0.4) {
-    if (!obj) { this.seatObj = null; this.seatT = null; return; }
+    if (!obj) { this.seatObj = null; this.seatT = null; return; } this.neu = true; this.sitzT = lift;
     this.cam.updateMatrix(); const e = this.cam.matrix.elements, y = this.xr ? Math.atan2(e[8], e[10]) : 0; if (!this.xr) { this.look.y = 0; this.look.x = -0.16; }
     this.seatT = new THREE.Matrix4().makeRotationY(-y).multiply(new THREE.Matrix4().makeTranslation(-this.cam.position.x, 0, -this.cam.position.z)); this.seatT.elements[13] += lift; this.seatObj = obj; this.riding = true;
+  }
+  /** Die jetzige Blickrichtung wird wieder zu vorn: im Wagen die Fahrtrichtung, sonst die Richtung des Platzes */
+  ausrichten() {
+    if (!this.xr) return; const n = this.neu; if (this.seatObj && this.riding) { this.seatOn(this.seatObj, this.sitzT); this._ride(); this.updateMatrixWorld(true); } else if (this.stand && this.neu) this.place(this.stand.p, this.stand.yaw); else if (this.stand) this.turnBy(wrap(this.stand.yaw - this.yaw)); this.neu = n;
   }
   _ride() { const e = this.seatObj.matrixWorld.elements, y = Math.atan2(e[8], e[10]); M.makeRotationY(y); M.setPosition(e[12], e[13], e[14]); M.multiply(this.seatT); M.decompose(this.position, this.quaternion, B); }
   /** Kurz vor dem Zeichnen: Ist der Sitz in diesem Bild weitergefahren, kommen Kopf und Hände mit */
@@ -114,6 +121,7 @@ class Rig extends THREE.Group {
     for (const h of this.hands) { const m = h.model; m.visible = h.active && !this.hideHands; m.scale.setScalar(this.scale.x); m.position.copy(h.pos); m.quaternion.copy(h.quat); m.pose = h.pose ?? (h.a ? 'finger' : h.gadget ? h.gadget.pose : h.item ? h.itemPose : h.any ? 'faust' : h.beam.visible ? 'zeigen' : 'offen'); m.update(dt, !this.xr); }
   }
   _xr(dt) {
+    if (this.nachReset > 0 && --this.nachReset === 0) { this.calibrate(); this.ausrichten(); }
     if (this.fit > 0) { this.fit -= dt; if (this.fit <= 0) { this.calibrate(); this.onFit?.(); } }
     const f = W.renderer.xr.getFrame(), ref = W.renderer.xr.getReferenceSpace(); for (const h of this.hands) h.active = false; if (!f || !ref) return;
     // Jedes Bild frisch nachsehen: Der Quest-Browser meldet Controller manchmal spät und ohne Ereignis. Echte Tasten gehen vor.
@@ -123,7 +131,7 @@ class Rig extends THREE.Group {
       h.active = true; h.pad = src.gamepad ?? null; const p = g.transform.position, o = t.transform.orientation;
       // Zeigerichtung vom Strahl, Lage vom Griff. Das Handgelenk liegt ein Stück hinter der Griffmitte.
       Q.set(o.x, o.y, o.z, o.w); B.set(0, 0.0, 0.055).applyQuaternion(Q); h.k = this.scale.x; A.set(p.x + B.x, p.y + B.y, p.z + B.z).applyMatrix4(this.off.matrixWorld); h.pos.copy(A); this.off.getWorldQuaternion(h.quat); h.quat.multiply(Q);
-      const b = src.gamepad?.buttons ?? [], x = src.gamepad?.axes ?? [], d = b.length ? null : this.druck.get(src); h.stick.x = Math.abs(x[2] ?? 0) > 0.12 ? x[2] : 0; h.stick.y = Math.abs(x[3] ?? 0) > 0.12 ? x[3] : 0; const pb = h.b; h.a = !!b[4]?.pressed; h.b = !!b[5]?.pressed; if (h.b && !pb) this.onMenu?.();
+      const b = src.gamepad?.buttons ?? [], x = src.gamepad?.axes ?? [], d = b.length ? null : this.druck.get(src); h.stick.x = Math.abs(x[2] ?? 0) > 0.12 ? x[2] : 0; h.stick.y = Math.abs(x[3] ?? 0) > 0.12 ? x[3] : 0; const pb = h.b, ps = h.stab; h.a = !!b[4]?.pressed; h.b = !!b[5]?.pressed; h.stab = !!b[3]?.pressed; if (h.b && !pb) h === this.L && this.onKarte ? this.onKarte() : this.onMenu?.(); if (h.stab && !ps) { this.ausrichten(); h.buzz(0.4, 40); }
       const zieh = b[0]?.value ?? d?.t ?? 0; h._keys(zieh, b.length > 1 ? b[1].value : Math.max(d?.g ?? 0, zieh), dt); // Nur eine Taste (Finger zusammen): Sie greift auch
     }
     for (const h of this.hands) if (!h.active) h._keys(0, 0, dt);
@@ -161,7 +169,12 @@ class Rig extends THREE.Group {
   }
   // --- Blende: Lochblende für Szenenwechsel, weicher Tunnel beim Fahren ---
   _veil(dt) { this.tunnel = damp(this.tunnel, O.comfort && this.xr ? clamp(this.drive / 5) : 0, 4, dt); this.drive = 0; const u = this.veil.material.uniforms, on = this.open < 0.999; this.veil.visible = on || this.tunnel > 0.03; u.uOpen.value = on ? this.open * 1.9 : 1.05 - 0.42 * this.tunnel; u.uSoft.value = on ? 0.02 : 0.28; }
-  async iris(scope, open, s = 0.5) { const a = this.open, b = open ? 1 : 0; await scope.tween(s, k => { this.open = a + (b - a) * k; }); this.open = b; }
+  /** Geht die Blende nach einem Ortswechsel auf, zeigt vorn genau dorthin, wo man jetzt hinsieht. Laden kann ruckeln und im Dunkeln sieht man sich um, darum wird bis zum letzten Augenblick nachgeführt. */
+  async iris(scope, open, s = 0.5) {
+    if (open && this.neu && this.xr && this.open < 0.05) {
+      let n = 0; const t = this.seatObj && this.riding ? new Label('Schau geradeaus', { size: 0.075, top: true }) : null, weg = () => t?.free(); if (t) { t.position.set(0, -0.06, -1.1); t.renderOrder = 1001; this.cam.add(t); } const off = scope.onStop(weg), t0 = W.t; await scope.until(() => { this.ausrichten(); return ++n > 4 && W.t - t0 > (t ? 0.9 : 0.05); }); scope.offs.delete(off); weg();
+    }
+    const a = this.open, b = open ? 1 : 0; await scope.tween(s, k => { this.open = a + (b - a) * k; if (open && this.neu && this.open < 0.2) this.ausrichten(); }); this.open = b; if (open) this.neu = false; }
 }
 function beam() { const g = new THREE.CylinderGeometry(0.0012, 0.0022, 1, 6, 1, true); g.translate(0, 0.5, 0); g.rotateX(-Math.PI / 2); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xf0f0f0, transparent: true, opacity: 0.75 })); const d = new THREE.Mesh(new THREE.SphereGeometry(0.007, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffffff })); m.add(d); m.dot = d; m.visible = false; m.frustumCulled = false; return m; }
 function setBeam(b, from, to, hit) { b.position.copy(from); b.lookAt(to); b.rotateY(Math.PI); const l = from.distanceTo(to); b.scale.set(1, 1, l); b.dot.position.z = -1; b.dot.scale.set(hit ? 1.4 : 0.7, hit ? 1.4 : 0.7, (hit ? 1.4 : 0.7) / Math.max(l, 0.01)); }

@@ -8,7 +8,7 @@ import { play } from '../kern/ton.js';
 import { rig } from '../kern/rig.js';
 import { net } from '../netz/netz.js';
 import { leute, nameOf } from '../figuren/leute.js';
-import { DINGE, IDS, WAFFEN, Ziele, feuern } from './waffen.js';
+import { DINGE, Ziele, feuern } from './waffen.js';
 
 export const RAD = [2, 0, 3, 0, 2, 0, 5, 0];
 const fuerAlle = (b, ui, bot) => Promise.all(b.alle.map(i => net.ask(b.scope, i, () => ui(i), () => bot(i))));
@@ -39,7 +39,7 @@ export async function ereignis(b, i) { let k = b.rng.int(0, EREIGNISSE.length - 
 
 // --- Karten ---
 const GLUECK = [
-  ['Fundsache', '10 Münzen', (b, i) => { b.geld(i, 10); }], ['Alte Erbtante', '15 Münzen', (b, i) => { b.geld(i, 15); }], ['Doppelter Boden', 'Ein Gegenstand', (b, i) => { b.ding(i, b.rng.pick(IDS)); }], ['Verbandskasten', '40 Leben zurück', (b, i) => b.leben(i, 40)],
+  ['Fundsache', '10 Münzen', (b, i) => { b.geld(i, 10); }], ['Alte Erbtante', '15 Münzen', (b, i) => { b.geld(i, 15); }], ['Doppelter Boden', 'Ein Gegenstand', (b, i) => { b.ding(i, b.tuete.ding()); }], ['Verbandskasten', '40 Leben zurück', (b, i) => b.leben(i, 40)],
   ['Schutzgeld', 'Jeder zahlt dir 4 Münzen', (b, i) => { let n = 0; for (const j of b.andere(i)) n -= b.geld(j, -4); b.geld(i, n); }], ['Vollgas', 'Du würfelst gleich noch einmal', (b, i) => { b.P[i].nochmal = true; }], ['Abkürzung', 'Du landest kurz vor dem Stern', (b, i) => { const f = b.bahn.felder.filter(f => { const s = b.bahn.schritte(f.i, b.bahn.sternfeld); return s >= 3 && s <= 6; }); return b.sprung(i, b.rng.pick(f).i); }],
 ];
 const PECH = [
@@ -70,10 +70,10 @@ export async function rad(b, i, f) {
 // --- Extrablatt ---
 const BLATT = [
   ['inflation', 'Preise explodieren', 'Im Laden kostet zwei Runden lang alles das Doppelte. Der Händler weint vor Glück.', 2], ['rabatt', 'Sterne im Ausverkauf', 'Zwei Runden lang gibt es den Stern für 10 statt 20 Münzen. Bitte nicht drängeln.', 2], ['western', 'Gesetz abgeschafft', 'Alle Waffen machen zwei Runden lang die Hälfte mehr Schaden.', 2], ['gold', 'Goldrausch', 'Weiße Felder bringen zwei Runden lang doppelte Münzen.', 2], ['doppelt', 'Preisgeld verdoppelt', 'Beim nächsten Minispiel gibt es doppelt so viele Münzen.', 1],
-  ['', 'Waffen vom Himmel', 'Ein Flugzeug hat seine Ladung verloren. Jeder bekommt eine Waffe.', 0, b => { for (const i of b.alle) b.ding(i, b.rng.pick(WAFFEN)); }], ['', 'Grippe geht um', 'Jeder verliert 12 Leben. Der Arzt empfiehlt Tabak.', 0, async b => { for (const i of b.alle) if (b.P[i].hp > 12) b.P[i].hp -= 12; b.neu = true; play('traurig', { vol: 0.6 }); }],
+  ['', 'Waffen vom Himmel', 'Ein Flugzeug hat seine Ladung verloren. Jeder bekommt eine Waffe.', 0, b => { for (const i of b.alle) b.ding(i, b.tuete.waffe()); }], ['', 'Grippe geht um', 'Jeder verliert 12 Leben. Der Arzt empfiehlt Tabak.', 0, async b => { for (const i of b.alle) if (b.P[i].hp > 12) b.P[i].hp -= 12; b.neu = true; play('traurig', { vol: 0.6 }); }],
   ['', 'Reiche sollen teilen', 'Wer am meisten hat, zahlt dem Letzten 10 Münzen.', 0, b => { const a = b.reichster, z = b.letzter; if (a !== z) b.geld(z, -b.geld(a, -10)); }], ['', 'Stern gestohlen', 'Er ist an einem anderen Ort wieder aufgetaucht.', 0, b => { const B = b.bahn; b.sternAuf(b.rng.pick(B.sternplatz.filter(f => f !== B.sternfeld && b.P.every(p => p.feld !== f)))); }],
 ];
 async function blatt(b, kopf, text, s = 5) { const t = new Board(1.15, 0.92, t => { t.text('EXTRABLATT', 0.575, 0.05, { size: 0.16, font: TITLE, align: 'center' }); t.rule(0.06, 0.205, 1.03, 0.006); t.text(`${b.K.name}, Runde ${b.runde}`, 0.575, 0.22, { size: 0.028, align: 'center' }); t.rule(0.06, 0.262, 1.03, 0.003); t.text(kopf, 0.575, 0.31, { size: 0.125, font: TITLE, align: 'center', fit: 1.0 }); t.text(text, 0.09, 0.5, { size: 0.05, width: 0.97 }); const g = t.g, r = t.res; g.fillStyle = '#999'; for (let k = 0; k < 4; k++) for (let c = 0; c < 2; c++) g.fillRect((0.09 + c * 0.5) * r, (0.76 + k * 0.026) * r, (0.47 - (k === 3 ? 0.17 : 0)) * r, 0.007 * r); }, { paper: true }); t.enabled = false; t.mesh.material.depthTest = false; t.mesh.renderOrder = 45; b.vorn(t, 0, 1.5, -1.4); const off = b.scope.onStop(() => t.free()); play('trommel', { vol: 0.8 }); const y = t.rotation.y; await b.scope.tween(0.6, k => { t.scale.setScalar(0.1 + 0.9 * k); t.rotation.z = (1 - k) * 9; }); t.rotation.y = y; await b.scope.wait(s); b.scope.offs.delete(off); t.free(); }
 export async function extrablatt(b) { const B = BLATT.filter(x => x[1] !== b.altblatt), x = b.rng.pick(B); b.altblatt = x[1]; await blatt(b, x[1], x[2]); if (x[0]) b.lage = { id: x[0], rest: x[3] }; if (x[4]) await x[4](b); b.neu = true; await b.scope.wait(0.8); }
-export async function endspurt(b) { b.endspurt = true; const z = b.letzter; await blatt(b, 'Endspurt', `Noch drei Runden. Weiße und schwarze Felder zählen ab jetzt doppelt. ${nameOf(z)} liegt hinten und bekommt eine Waffe und 10 Münzen.`, 5.5); b.geld(z, 10); b.ding(z, b.rng.pick(WAFFEN)); await b.scope.wait(0.8); }
+export async function endspurt(b) { b.endspurt = true; const z = b.letzter; await blatt(b, 'Endspurt', `Noch drei Runden. Weiße und schwarze Felder zählen ab jetzt doppelt. ${nameOf(z)} liegt hinten und bekommt eine Waffe und 10 Münzen.`, 5.5); b.geld(z, 10); b.ding(z, b.tuete.waffe()); await b.scope.wait(0.8); }
 void DINGE;

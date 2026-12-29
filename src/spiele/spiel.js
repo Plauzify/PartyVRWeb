@@ -12,12 +12,13 @@ import { belt } from '../kern/guertel.js';
 import { O } from '../kern/optionen.js';
 import { net } from '../netz/netz.js';
 import { leute, nameOf } from '../figuren/leute.js';
+import { vorstellung } from '../ablauf/vorstellung.js';
 
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3();
 export class Spiel {
   static titel = '?'; static art = 'Action'; static runden = 1; static zeit = 60; static musik = 'spiel1'; static aktiv = true; static duell = true; static guertel = true; static nah = 12; static text = {}; static einheit = 'Punkte';
   constructor(scope, o) {
-    Object.assign(this, { scope, players: o.players, rng: new Rng(o.seed), root: new THREE.Group(), t: 0, round: 0, running: false, st: [], dinge: [], subs: new Map(), hudAt: [0, 2.7, -5.2, 0, 1], tafelAt: 1.55 });
+    Object.assign(this, { scope, players: o.players, rng: new Rng(o.seed), root: new THREE.Group(), t: 0, round: 0, running: false, st: [], dinge: [], subs: new Map(), hudAt: [0, 2.7, -5.2, 0, 1] });
     const n = net.slots.length; this.points = Array(n).fill(0); this.total = Array(n).fill(0); this.alive = Array(n).fill(true); this.done = new Map(); this.sent = Array(n).fill(0); this.skill = [0.42, 0.66, 0.88][net.rules.skill] ?? 0.66; this.zeit = this.constructor.zeit;
     this.scope.onStop(net.on('sp', (d, from) => { if (d.r !== this.round && d.k !== 'los') return; for (const f of this.subs.get(d.k) ?? []) f(d.d, from); }));
     this.on('pkt', d => { if (!net.runs(d.i)) this.points[d.i] = d.v; }); this.on('raus', d => this._out(d.i, d.v)); this.on('ende', d => { this.done.set(d.i, d.v); });
@@ -81,12 +82,6 @@ export class Spiel {
   zeig(v) { return String(Math.round(v)); }
   // --- Ablauf ---
   build() {} neu() {} ich() {} bot() {} immer() {}
-  async erklaeren() {
-    const C = this.constructor, t = C.text, me = net.mySlot(), y = this.st[me]?.rotation.y ?? rig.rotation.y, R = [['Ziel', t.ziel], ['Links', t.links], ['Rechts', t.rechts], ['Körper', t.koerper], ['Punkte', t.punkte], ['Tipp', t.tipp]].filter(x => x[1]); let ready = false;
-    const b = new Board(1.5, 1.16, b => { b.text(C.titel, 0.09, 0.055, { size: 0.125, font: TITLE, fit: 0.95 }); b.text(`${C.art}\n${C.runden > 1 ? `Best of ${C.runden}, je ${C.zeit} Sek.` : `${C.zeit} Sekunden`}`, 1.41, 0.075, { size: 0.03, align: 'right' }); b.rule(0.09, 0.2, 1.32, 0.004); let Y = 0.235; for (const [k, v] of R) { b.text(k, 0.09, Y - 0.006, { size: 0.05, font: TITLE }); Y = b.text(v, 0.3, Y, { size: 0.0315, width: 1.11, lead: 1.24 }) + 0.02; } b.button('ok', ready ? 'Warte auf die anderen …' : 'Bereit', 0.45, 1.0, 0.6, 0.11, { on: ready, off: ready, size: ready ? 0.045 : 0.075 }); b.text(this.wer ?? '', 0.75, 0.945, { size: 0.026, align: 'center', tone: 0.7 }); });
-    const at = this.players.includes(me) ? this.st[me].getWorldPosition(v3()) : rig.feet; b.position.set(at.x - Math.sin(y) * this.tafelAt, rig.position.y + 1.5, at.z - Math.cos(y) * this.tafelAt); b.rotation.y = y; W.scene.add(b); this.scope.onStop(() => b.free()); let key = 'bereit' + (Spiel.nr = (Spiel.nr ?? 0) + 1);
-    b.onPress = () => { ready = true; play('glocke', { vol: 0.5 }); net.send('_tor', key); b.redraw(); }; if (net.auto) net.send('_tor', key); let last = ''; await this.scope.until(() => { const w = net.waitingFor(key); const s = w.length && ready ? 'Es fehlt noch: ' + w.map(x => x.name || 'Gast').join(', ') : ''; if (s !== last) { last = this.wer = s; b.redraw(); } return !w.length; }, 90); b.free();
-  }
   async start() {
     let t0 = null; const off = net.on('sp', d => { if (d.k === 'los' && d.r === this.round) t0 = d.d; }); await net.barrier(this.scope, `runde${Spiel.nr}-${this.round}`, 12); if (net.isHost) net.send('sp', { k: 'los', d: net.now() + 3.3, r: this.round }); await this.scope.until(() => t0 !== null, 15); off(); if (t0 === null) t0 = net.now() + 3.3; let n = 4;
     await this.scope.until(() => { const l = Math.ceil(t0 - net.now()); if (l < n && l > 0 && l < 4) { n = l; this.ruf(String(l), 0.8, 0.42); play('tock', { vol: 0.7 }); } return net.now() >= t0; }); this.t0 = t0; this.t = 0; this.ruf('Los!', 0.9, 0.42); play('glocke', { vol: 0.8 }); this.running = true;
@@ -107,10 +102,11 @@ const ONE = v3(1, 1, 1), ZERO = v3(), UP = v3(0, 1, 0), Q4 = new THREE.Matrix4()
 
 /** Ein Minispiel komplett durchführen. Ergebnis auf allen Geräten gleich: {order, rank, points} */
 export async function runSpiel(parent, C, o) {
+  if (!o.schnell) await vorstellung(parent, C, o); Spiel.nr = (Spiel.nr ?? 0) + 1;
   const s = new Scope(parent), g = new C(s, o); W.scene.add(g.root); noShadow(); mood({}); belt.enabled = C.guertel; leute.anchors = []; leute.f.forEach((f, i) => { leute.anchor(i, null); f.hidden = false; }); rig.seatOn(null); rig.size(1);
   s.onStop(() => { g.weg?.(); for (const h of rig.hands) { h.grab = null; h.pose = null; } leute.dropAll(); leute.body.forEach(b => { b.fn = b.L = b.R = b.H = null; }); rig.walk = null; rig.hideHands = false; belt.enabled = true; dispose(g.root); noShadow(); });
   Batch.fern = C.nah; g.build(); Batch.fern = Infinity; g.stellen(); g.root.updateMatrixWorld(true); if (g.schatten !== false) bakeShadow(W.renderer, g.root, v3(...(g.schatten?.at ?? [0, 0, -3])), g.schatten?.r ?? 14); g._hud(); s.tick(dt => { g._grab(dt); g.immer(dt); }); g.werkzeug?.(); music(C.musik);
-  await rig.iris(s, true, 0.5); if (!o.schnell) await g.erklaeren(); else { Spiel.nr = (Spiel.nr ?? 0) + 1; }
+  await rig.iris(s, true, 0.5);
   for (let r = 1; r <= C.runden; r++) { if (r > 1) { g.stellen(); g.ruf(`Runde ${r} von ${C.runden}`, 1.4); await s.wait(1.3); } await g.runde(r); if (C.runden > 1) { const { rank } = Spiel.rang(g.players, g.points); for (const i of g.players) g.total[i] += Math.max(0, g.players.length - 1 - rank[i]); g.hud.redraw(); } }
   if (C.runden === 1) g.total = g.points.slice(); const res = { ...Spiel.rang(g.players, g.total), points: g.total.slice() }; await siegerehrung(s, g, res, o); await rig.iris(s, false, 0.4); s.stop(); return res;
 }

@@ -1,4 +1,4 @@
-// Menü während des Spiels: B oder Y am Controller, Esc an der Tastatur
+// Menü während des Spiels: B am rechten Controller (außerhalb der Fahrt auch Y), Esc an der Tastatur
 import { W } from '../kern/welt.js';
 import { settings } from './tafeln.js';
 import { rig } from '../kern/rig.js';

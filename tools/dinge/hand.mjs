@@ -1,10 +1,11 @@
 // Eigene Hände mit Unterarm, für jede Handart links und rechts
 import { Model, Form, K, V, T, buildHand, fingerJoints } from '../modell/figuren.mjs';
-import { noise } from '../modell/form.mjs';
+import { noise } from '../modell/form.mjs'; import { klecks } from '../modell/model.mjs';
 const make = (style, S) => () => {
   const s = S === 'R' ? 1 : -1, b = { palm: [null, [0, 0, 0.01], [0, 0, -0.07]], fore: ['palm', [0, 0, 0.02], [0, 0, 0.25]] };
   fingerJoints(s).forEach(([p, q, r], i) => { b[`f${i}0`] = ['palm', p, q]; b[`f${i}1`] = [`f${i}0`, q, r]; });
   const m = new Model({ bones: b, size: 0.18, ao: 0.05 });
+  const FS = [], add = m.add; m.add = function (g, ...r) { if (g instanceof Form) FS.push(g); return add.call(this, g, ...r); }; // Formen merken, damit zum Schluss Blut darauf passt
   buildHand(m, s, style, (i, j) => `f${i}${j}`, 'palm', 1.35);
   const F = { bones: 'fore' }, st = (u, o) => ({ tone: u > 0.4 ? T.ink : T.mid, under: u, bones: 'fore', ...o });
   const arm = (t, r0, r1, o = {}) => { const f = new Form(0.01).tube([[0, 0, o.from ?? 0.03, r0], [0, 0.002, 0.12, (r0 + r1) / 2], [0, 0, 0.25, r1]], { n: 5 }); f.warp((x, y, z, d) => d + 0.0026 * Math.sin(z * 150 + x * 60 + noise(x * 20, y * 20, z * 20) * 2.5)); m.add(f, { tone: t, ...F, h: 0.005, tris: 520 }); for (let i = 0; i < 5; i++) m.stroke(f, [[-0.03 + i * 0.004, 0.03, 0.07 + i * 0.034], [0.002, 0.05, 0.078 + i * 0.034], [0.026, 0.035, 0.072 + i * 0.036]], 0.0019, st(t)); return f; };
@@ -14,6 +15,7 @@ const make = (style, S) => () => {
   if (style === 'knochen') { m.add(new Form(0.004).cone([0.009, 0, 0.012], [0.011, 0, 0.12], 0.0082, 0.0058).ball([0.009, 0, 0.012], [0.011, 0.009, 0.009]).cone([-0.009, 0, 0.012], [-0.011, 0, 0.12], 0.0072, 0.0052).ball([-0.009, 0, 0.012], [0.0095, 0.008, 0.009]), { tone: T.paper, ...F, h: 0.0032, tris: 380 }); arm(T.coal, 0.031, 0.037, { from: 0.075 }); m.add(K.lathe([[0.029, -0.052], [0.031, -0.05], [0.0325, -0.072], [0.028, -0.074]], 22), { tone: T.white, ...F }, [0, 0, 0], [-90, 0, 0]); m.add(K.ball(0.005, 8), { tone: T.paper, gloss: 0.7, ...F }, [0, 0.0345, 0.083]); }
   if (style === 'kralle') { const f = new Form(0.01).tube([[0, 0, -0.004, 0.021], [0, 0, 0.06, 0.025], [0, 0, 0.13, 0.03]]).rough(0.0022, 60); m.add(f, { tone: T.coal, ...F, bones: ['palm', 'fore'], h: 0.0045, tris: 380 }); for (let i = 0; i < 12; i++) { const a = i * 2.4, r = 0.024, z = 0.03 + (i % 4) * 0.02; m.add(K.tube([[Math.cos(a) * r, Math.sin(a) * r, z, 0.0055], [Math.cos(a) * (r + 0.007), Math.sin(a) * (r + 0.007), z + 0.02, 0.003], [Math.cos(a) * (r + 0.009), Math.sin(a) * (r + 0.009), z + 0.036, 0.0004]], 5), { tone: i % 2 ? T.coal : T.dark, ...F }); } arm(T.dark, 0.036, 0.041, { from: 0.105 }); }
   if (style === 'binde') { const f = new Form(0.01).tube([[0, 0, 0, 0.0215], [0, 0, 0.06, 0.0225], [0, 0, 0.12, 0.027]]); m.add(f, { tone: T.paper, ...F, bones: ['palm', 'fore'], h: 0.0045, tris: 300 }); for (let i = 0; i < 9; i++) m.stroke(f, [[-0.04, 0.004, 0.006 + i * 0.011], [0, 0.04, 0.01 + i * 0.011 + (i % 2 ? 0.006 : -0.004)], [0.04, 0.004, 0.006 + i * 0.011]], 0.0016, st(T.paper)); arm(T.white, 0.036, 0.042, { from: 0.1 }); m.add(K.torus(0.0385, 0.005, 22, 6), { tone: T.mid, ...F }, [0, 0, 0.115], [90, 0, 0]); m.add(K.tube([[0, -0.036, 0.115, 0.006], [0.01, -0.08, 0.12, 0.006], [0.002, -0.13, 0.11, 0.005]], 5, { flat: [1.2, 0.3], up: [0, 0, 1] }), { tone: T.mid, ...F }); }
+  const letzte = FS.at(-1); klecks(m, letzte, [[[0.02 * s, 0.05, 0.13], 0.016], [[-0.03 * s, 0.03, 0.17], 0.02]], ['fore']); klecks(m, FS[0], [[[0.012 * s, 0.03, -0.045], 0.0085], [[-0.016 * s, 0.03, -0.028], 0.0065]], ['palm']);
   return m;
 };
 const out = {};

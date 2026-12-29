@@ -175,7 +175,7 @@ export function seam(m, form, pts, n, w, o = {}) {
 }
 /** Auge: Kugel mit Ringpupille am Knochen */
 export function eye(m, B, p, r, o = {}) {
-  m.add(new Form(0).ball(p, r), { tone: o.tone ?? T.white, gloss: 0.7, bones: B, h: r / 6, tris: 150, line: 0.5 });
+  m.add(new Form(0).ball(p, r), { tone: o.tone ?? T.white, kind: KIND.eye, gloss: 0.7, bones: B, h: r / 6, tris: 150, line: 0.5 });
   const d = V.norm(o.dir ?? [0, 0, 1]), pr = o.pupil ?? 0.4, back = new Form(0).ball(p, r * 1.012);
   back.ball(V.add(p, V.mul(d, r)), r * pr * 1.25, { and: true, k: 0 });
   m.add(back, { tone: T.ink, gloss: 0.6, bones: B, h: r / 8, tris: 60, line: 0 });

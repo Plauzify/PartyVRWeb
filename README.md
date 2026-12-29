@@ -16,18 +16,22 @@ Freie Plätze übernehmen Bots, man kann also auch allein spielen. Ohne Brille g
 
 | Quest-Controller | Wirkung |
 | --- | --- |
-| Greiftaste | Dinge greifen, auch die Zigaretten (links am Gürtel) und das Feuerzeug (rechts) |
+| Greiftaste | Dinge greifen, auch die Zigaretten (links am Gürtel), das Feuerzeug (rechts) und den Joint (Mitte) |
 | Zeigefinger-Taste | Auswählen, schießen, Feuerzeug zünden |
 | A oder X halten | Mittelfinger |
-| B oder Y | Menü: Mikrofon, Lautstärken, Augenhöhe neu messen, Spiel verlassen |
+| B | Menü: Mikrofon, Lautstärken, Augenhöhe neu messen, Spiel verlassen |
+| Y | Auf dem Spielbrett: Karte, Punkte und Sicht von oben (Tastatur: Tab), sonst Menü |
+| Stick hineindrücken | Die Blickrichtung wird wieder zu vorn |
 
-Rauchen: Schachtel am Gürtel greifen, Zigarette an den Mund halten, Feuerzeug zünden und dranhalten.
+Rauchen: Schachtel am Gürtel greifen, Zigarette an den Mund halten, Feuerzeug zünden und dranhalten. Der Joint geht genauso: Drei Züge, dann siehst du die Welt eine Minute lang bunt und die anderen sehen deine roten Augen. So lange dauert es auch, bis der nächste am Gürtel steckt.
 
 ## Was drin ist
 
 - **Fünf Spielbretter** mit rund 100 Feldern und vielen Abzweigungen: Rummel des Grauens, Villa Blutrausch, Blutige Bucht, Fleischfabrik, Höllenkessel.
-- **28 Minispiele**, überwiegend Geschick und Action (Werfen, Schießen, Ausweichen, Klettern, Balancieren, Fahren), dazu ein paar mit Gedächtnis, Wissen und Glück. Kurze laufen als Best of 3. Vor jedem Spiel erklärt eine Tafel Ziel und Bewegung.
+- **28 Minispiele**, überwiegend Geschick und Action (Werfen, Schießen, Ausweichen, Klettern, Balancieren, Fahren), dazu ein paar mit Gedächtnis, Wissen und Glück. Kurze laufen als Best of 3. Vor jedem Spiel läuft im Kino ein kurzer Film, daneben stehen Ziel und Tastenbelegung. Erst wenn alle bereit sind, geht es hinein.
 - **Drei Spielarten:** ganzes Brettspiel, Minispiel-Abend, einzelne Minispiele üben.
+- **17 Waffen** und allerlei Hinterhältiges, jede mit sichtbaren Geschossen. Gewürfelt wird, indem man die Würfel wirklich wirft.
+- **Alles schwarz-weiß**, nur Blut ist dunkelrot. Wer das nicht mag, stellt es im Menü auf Schwarz.
 - **Voicechat** mit räumlichem Klang, die Stimmen kommen aus den Köpfen der Figuren.
 
 ## Technik
@@ -43,6 +47,7 @@ node tools/modelle.mjs     # Modelle neu backen (assets/*.pak)
 node tools/fern.mjs        # vereinfachte Fassungen für die Ferne
 node tools/ton.mjs ORDNER  # WAV-Dateien aus ORDNER in kleine MP3 wandeln
 node tools/vr.mjs lobby    # Durchlauf mit nachgestellter Quest 3
+node tools/filme.mjs       # Erklärfilme der Minispiele neu aufnehmen
 node tools/kann.mjs        # jedes Minispiel mit nachgestellten Controllern
 node tools/netz.mjs        # drei Geräte in einem Raum, samt Stimme
 ```

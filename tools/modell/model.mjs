@@ -5,7 +5,7 @@ export { Form, V, rot, turn, curve, noise };
 
 /** Tuschetöne, empfundene Helligkeit */
 export const T = { ink: 0.05, coal: 0.15, dark: 0.27, mid: 0.42, grey: 0.56, light: 0.72, paper: 0.88, white: 0.97 };
-export const KIND = { normal: 0, stroke: 1, glow: 2, blood: 3 };
+export const KIND = { normal: 0, stroke: 1, glow: 2, blood: 3, eye: 4 };
 
 const TAU = Math.PI * 2;
 
@@ -206,7 +206,7 @@ export class Model {
       pos.push(...V.sub(c[i], h), ...V.add(c[i], h)); nrm.push(...nr[i], ...nr[i]); ws.push(w * k, w * k);
       if (i) { const q = i * 2; idx.push(q - 2, q - 1, q, q, q - 1, q + 1); }
     }
-    return this.add({ pos, nrm, idx, w: ws }, { tone: T.ink, under: T.paper, ...o, kind: KIND.stroke, line: 0 });
+    return this.add({ pos, nrm, idx, w: ws }, { tone: T.ink, under: T.paper, ...o, kind: o.kindBlood ? KIND.blood : KIND.stroke, line: 0 });
   }
   /** Mehrere kurze Linien nebeneinander zwischen zwei Kurven a und b (Schraffur, Nähte, Falten) */
   hatch(form, a, b, n, w, o = {}) {
@@ -343,3 +343,12 @@ export class Model {
     return { data: Buffer.concat(bufs, len), head: { v: n, i: g.I.length, wide, lo: lo.map(v => +v.toFixed(5)), span: span.map(v => +v.toFixed(5)), points: this.points, bones: this.bones?.map(b => ({ n: b.name, p: b.parent, at: b.pos.map(v => +v.toFixed(4)), end: b.end.map(v => +v.toFixed(4)) })) } };
   }
 }
+/** Ein Blutspritzer als flache Form (Größe 1, Laufnasen nach -y): unregelmäßiger Fleck, Nasen mit Tropfen, Sprenkel ringsum */
+export function spritzer(seed, flach = false) {
+  const P = [], I = [], N = (a, b) => noise(a * 1.7 + 0.3, seed * 2.31 + b, 5.5), fan = (cx, cy, pts) => { const o = P.length; P.push([cx, cy], ...pts); for (let i = 0; i < pts.length; i++) I.push(o, o + 1 + i, o + 1 + (i + 1) % pts.length); };
+  const f = [N(1, 1) * 3, N(2, 1) * 3, N(3, 1) * 3], g = 1 + 0.35 * N(4, 1); fan(0, 0, Array.from({ length: 20 }, (_, i) => { const w = i / 20 * TAU, r = 0.6 + 0.13 * Math.sin(w * 2 + f[0]) + 0.1 * Math.sin(w * 3 + f[1]) + 0.08 * Math.sin(w * 5 + f[2]); return [Math.cos(w) * r * g, Math.sin(w) * r / g]; }));
+  const n = flach ? 0 : 2 + Math.round(1.2 + 1.4 * N(5, 2)); for (let i = 0; i < n; i++) { const x = (n > 1 ? i / (n - 1) - 0.5 : 0) * 0.85 * g + 0.12 * N(i, 3), l = 0.75 + 1.5 * Math.abs(N(i * 3, 4)), b = 0.065 + 0.03 * Math.abs(N(i, 6)), y0 = -0.25; fan(x, y0 - l * 0.5, [[x - b * 1.7, y0], [x - b, y0 - 0.35], [x - b * 0.62, y0 - l * 0.7], [x - b * 1.15, y0 - l], [x - b * 0.6, y0 - l - b * 1.3], [x + b * 0.6, y0 - l - b * 1.3], [x + b * 1.15, y0 - l], [x + b * 0.62, y0 - l * 0.7], [x + b, y0 - 0.35], [x + b * 1.7, y0]]); }
+  for (let i = 0; i < (flach ? 7 : 5); i++) { const w = i * 2.4 + N(i, 7) * 1.5, d = 0.95 + 0.6 * Math.abs(N(i, 8)), r = 0.05 + 0.09 * Math.abs(N(i, 9)), c = Math.cos(w), s_ = Math.sin(w); fan(c * d, s_ * d, Array.from({ length: 7 }, (_, k) => { const a = k / 7 * TAU, q = r * (k === 0 ? 1.7 : 1); return [c * d + (c * Math.cos(a) - s_ * Math.sin(a)) * q, s_ * d + (s_ * Math.cos(a) + c * Math.sin(a)) * q]; })); } return { P, I };
+}
+/** Blutflecke auf eine Form setzen: [[Ort, Größe], …] */
+export function klecks(m, f, pts, bones) { pts.forEach(([p, r], q) => { const [a, n] = f.snap(p, 10), flach = Math.abs(n[1]) > 0.75, t = V.norm(V.cross(Math.abs(n[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0], n)), b = V.cross(n, t), S = spritzer(q * 1.37 + p[0] * 53 + p[1] * 31 + r * 97, flach), pos = [], nrm = []; for (const [x, y] of S.P) { const z = V.add(a, V.add(V.mul(t, x * r), V.mul(b, y * r))); let c = f.snap(z, 8)[0]; if (V.len(V.sub(c, z)) > r * 1.4) c = z; pos.push(...V.add(c, V.mul(n, r * 0.035))); nrm.push(...n); } m.add({ pos, nrm, idx: S.I.slice() }, { tone: T.ink, gloss: 0.8, kind: KIND.blood, bones, line: 0 }); }); }

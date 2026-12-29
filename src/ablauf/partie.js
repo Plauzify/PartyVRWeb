@@ -7,6 +7,7 @@ import { net } from '../netz/netz.js';
 import { nameOf } from '../figuren/leute.js';
 import { SPIELE } from '../spiele/liste.js';
 import { Spiel, runSpiel } from '../spiele/spiel.js';
+import { vorstellung } from './vorstellung.js';
 
 /** Reihenfolge ohne Wiederholung, bis alle dran waren. Kopfspiele kommen höchstens jedes vierte Mal. */
 export class Lostopf {
@@ -15,7 +16,7 @@ export class Lostopf {
   next() { const A = SPIELE.filter(S => S.aktiv !== false), K = SPIELE.filter(S => S.aktiv === false); return !this.nur && ++this.n % 4 === 0 ? this._zieh('k', K) : this._zieh('a', A); }
 }
 export async function runMatch(scope, o) {
-  const alle = net.slots.map((_, i) => i), rng = new Rng(o.seed); rig.open = 0; Spiel.nr = 0;
+  const alle = net.slots.map((_, i) => i), rng = new Rng(o.seed); rig.open = 0; Spiel.nr = 0; vorstellung.nr = 0;
   if (o.mode === 'uebung') { await runSpiel(scope, SPIELE[o.game] ?? SPIELE[0], { players: alle, seed: o.seed }); return; }
   if (o.mode === 'abend') return abend(scope, o, alle, rng);
   const { runBrett } = await import('../brett/brett.js'); await runBrett(scope, o, rng);

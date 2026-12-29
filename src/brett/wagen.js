@@ -1,7 +1,7 @@
 // Wagen der Spieler: Fahrt über die Felder, Armaturentafel, Würfel und Gegenstände zum Greifen.
 import * as THREE from 'three';
-import { W, v3, clamp, wrap, lerp } from '../kern/welt.js';
-import { make, point, info } from '../kern/modelle.js';
+import { W, v3, clamp, wrap, lerp, damp, rand } from '../kern/welt.js';
+import { make, point, info, geo, fern } from '../kern/modelle.js';
 import { Label } from '../kern/text.js';
 import { play } from '../kern/ton.js';
 import { fx } from '../kern/effekte.js';
@@ -14,7 +14,14 @@ const M = new THREE.Matrix4(), N = new THREE.Matrix4();
 export class Wagen extends THREE.Group {
   constructor(bahn, i, raeder) {
     super(); this.i = i; this.bahn = bahn; this.raeder = raeder; const id = this.art = AUTOS[net.slots[i].who]; this.quer = SPUR[i]; this.rotation.order = 'YXZ'; this.koerper = make(id); this.add(this.koerper);
-    this.sitz = new THREE.Group(); this.sitz.position.copy(point(id, 'sitz')); this.add(this.sitz); this.v = 0; this.roll = 0; this.zahl = new Label('', { size: 0.42, bill: true, top: true }); this.zahl.position.set(0, 2.7, -0.3); this.add(this.zahl); this.stufe = [];
+    this.sitz = new THREE.Group(); this.sitz.position.copy(point(id, 'sitz')); this.add(this.sitz); this.v = 0; this.roll = 0; this.lenk = 0; this.rohr = [point(id, 'auspuff0'), point(id, 'auspuff1')]; this.puste = rand(0, 1); this.tropf = rand(0, 2); this.vAlt = 0; this.zahl = new Label('', { size: 0.42, bill: true, top: true }); this.zahl.position.set(0, 2.7, -0.3); this.add(this.zahl); this.stufe = [];
+  }
+  /** Leben am Wagen: Auspuff, Blut an der Stoßstange, Schräglage der anderen, grobe Fassung in der Ferne */
+  leb(dt) {
+    const C = W.camera.matrixWorld.elements, d = Math.hypot(C[12] - this.position.x, C[14] - this.position.z), an = d < (this.nah ? 5.4 : 4.8), g = geo(an ? this.art : fern(this.art)); this.nah = an; if (this.koerper.geometry !== g) this.koerper.geometry = this.koerper.userData.line.geometry = g;
+    const a = clamp((this.v - this.vAlt) / Math.max(dt, 0.001), -9, 9); this.vAlt = this.v; if (this.i !== net.mySlot() || net.auto) { this.koerper.rotation.x = damp(this.koerper.rotation.x, a * 0.0042, 5, dt); this.koerper.rotation.z = damp(this.koerper.rotation.z, clamp(this.lenk * this.v * 0.006, -0.05, 0.05), 4, dt); } if (!this.v) this.lenk = 0;
+    if (d > 30) return; if ((this.puste -= dt) < 0) { const an = this.v > 0.3; this.puste = an ? 0.09 : rand(0.5, 1.1); const p = this.rohr[Math.random() < 0.5 ? 0 : 1].clone(); fx.smoke(this.localToWorld(p), v3(0, 0.28, an ? 0.2 : 0.35).applyAxisAngle(THREE.Object3D.DEFAULT_UP, this.rotation.y), an ? 0.08 : 0.045, an ? 1 : 1.5, 0.3, an ? 0.5 : 0.35); }
+    if (d < 14 && (this.tropf -= dt) < 0) { this.tropf = rand(0.7, 2.6); fx.tropfen(this.localToWorld(v3(rand(-0.33, 0.33), 0.24, -1.52)), this.position.y + 0.01); }
   }
   /** Auf ein Feld stellen */
   stell(feld) { const f = this.bahn.felder[feld], o = this.bahn.ort(f.weg, f.s, this.quer); this.setz(o.pos, o.dir); }
@@ -29,20 +36,10 @@ export class Wagen extends THREE.Group {
   /** Zum Nachbarfeld fahren. halt: am Ende anhalten */
   async fahr(scope, a, b, halt) {
     const s = this.strecke(a, b); let x = 0; if (!this.brumm) this.brumm = play('motor', { at: this.position, loop: true, vol: 0.5, rate: 0.7, ref: 3 }); const fremd = this.i !== net.mySlot();
-    await scope.until(() => { const dt = W.dt, rest = s.len - x; this.v = Math.min(8.6, this.v + 7.5 * dt, halt ? Math.sqrt(2 * 7 * Math.max(0, rest)) + 0.35 : 99); const d = this.v * dt; x = Math.min(s.len, x + d); this.roll += d / 0.36; const o = s.at(x / s.len), alt = this.rotation.y; this.setz(o.pos, o.dir); this.lenk = wrap(this.rotation.y - alt) / Math.max(dt, 0.001); if (!fremd && rig.riding) rig.drive = Math.max(rig.drive, this.v * 0.55); this.brumm.move(this.position); this.brumm.rate(0.7 + this.v * 0.08); if (Math.random() < dt * 14) fx.smoke(this.localToWorld(v3(0.32, 0.38, 1.35)), v3(0, 0.3, 0), 0.09, 0.9, 0.7, 0.4); return x >= s.len - 0.001; }); if (halt) this.steh();
+    await scope.until(() => { const dt = W.dt, rest = s.len - x; this.v = Math.min(8.6, this.v + 7.5 * dt, halt ? Math.sqrt(2 * 7 * Math.max(0, rest)) + 0.35 : 99); const d = this.v * dt; x = Math.min(s.len, x + d); this.roll += d / 0.36; const o = s.at(x / s.len), alt = this.rotation.y; this.setz(o.pos, o.dir); this.lenk = wrap(this.rotation.y - alt) / Math.max(dt, 0.001); if (!fremd && rig.riding) rig.drive = Math.max(rig.drive, this.v * 0.55); this.brumm.move(this.position); this.brumm.rate(0.7 + this.v * 0.08); return x >= s.len - 0.001; }); if (halt) this.steh();
   }
   steh() { this.v = 0; this.brumm?.stop(); this.brumm = null; }
   mitte(y = 1.1) { return this.localToWorld(v3(0, y, 0.1)); }
   /** Ausliegende Gegenstände an der Armatur zeigen */
   zeig(items) { for (const m of this.stufe) m.removeFromParent(); this.stufe = items.map((id, k) => { const g = new THREE.Group(), s = 0.15 / Math.max(...info(id).span), m = make(id, { line: true }); m.scale.setScalar(s); const c = v3(...info(id).lo).add(v3(...info(id).span).multiplyScalar(0.5)); m.position.copy(c).multiplyScalar(-s); g.add(m); g.rotation.set(0.25, Math.PI / 2 - 0.35, 0); g.position.set(-0.50 + k * 0.155, 1.0, -0.42); this.add(g); return g; }); }
-}
-/** Würfelseiten: Richtung der Augenzahl im Modell */
-const SEITE = { 1: v3(0, 1, 0), 6: v3(0, -1, 0), 2: v3(0, 0, 1), 5: v3(0, 0, -1), 3: v3(1, 0, 0), 4: v3(-1, 0, 0) };
-/** Würfel fliegen, wachsen, springen hoch und zeigen das Ergebnis */
-export async function wuerfeln(scope, bahn, wagen, zahlen, p0, v0) {
-  const G = [], n = zahlen.length, kopf = wagen.sitz.localToWorld(v3(0, 1.2, 0)), S = 0.62; play('wurf', { at: kopf });
-  const off = scope.onStop(() => G.forEach(m => m.removeFromParent())); zahlen.forEach((z, k) => { const m = make('wuerfel'); m.scale.setScalar(0.075); m.position.copy(p0).add(v3(k * 0.05, 0, 0)); m.v = v0.clone().applyAxisAngle(v3(0, 1, 0), (k - (n - 1) / 2) * -0.16); m.w = v3(5 + k * 3, 3 - k * 2, 7 - k); W.scene.add(m); G.push(m); });
-  let t = 0; await scope.until(() => { const dt = W.dt; t += dt; G.forEach((m, k) => { const s = lerp(0.075, S, clamp(t / 0.45)); m.scale.setScalar(s); m.v.y -= 9.8 * dt; m.position.addScaledVector(m.v, dt); const y = bahn.K.weg(m.position.x, m.position.z) + s * 0.5; if (m.position.y < y) { m.position.y = y; if (m.v.y < -1) play('wuerfel', { at: m.position, vol: 0.5, rate: 0.7 + k * 0.1 }); m.v.y *= -0.42; m.v.x *= 0.6; m.v.z *= 0.6; m.w.multiplyScalar(0.62); } m.rotateX(m.w.x * dt); m.rotateY(m.w.y * dt); m.rotateZ(m.w.z * dt); }); return t > 1.35; });
-  const von = G.map(m => ({ p: m.position.clone(), q: m.quaternion.clone() })), nach = G.map((m, k) => { const p = wagen.localToWorld(v3((k - (n - 1) / 2) * 0.86, 1.75, -3.6)), y = bahn.K.weg(p.x, p.z) + 1.1; if (p.y < y) p.y = y; return { p, q: new THREE.Quaternion().setFromUnitVectors(SEITE[zahlen[k]], kopf.clone().sub(p).normalize()) }; });
-  await scope.tween(0.45, e => G.forEach((m, k) => { m.position.lerpVectors(von[k].p, nach[k].p, e); m.position.y += Math.sin(e * 3.14) * 0.7; m.quaternion.slerpQuaternions(von[k].q, nach[k].q, e); })); play('pop', { at: nach[0].p }); await scope.wait(1.0); scope.offs.delete(off); G.forEach(m => { fx.puff(m.position, 5, 0.16); m.removeFromParent(); });
 }

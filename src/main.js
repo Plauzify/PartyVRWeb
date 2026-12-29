@@ -7,6 +7,7 @@ import { initFx } from './kern/effekte.js';
 import { initSound, preload, play, music } from './kern/ton.js';
 import { rig } from './kern/rig.js';
 import { belt, flick } from './kern/guertel.js';
+import { trip } from './kern/trip.js';
 import { net } from './netz/netz.js';
 import { voice } from './netz/stimme.js';
 import { leute, nameOf } from './figuren/leute.js';
@@ -17,13 +18,13 @@ import { runMatch } from './ablauf/partie.js';
 import * as T from './ablauf/tafeln.js';
 
 const $ = id => document.getElementById(id), q = new URLSearchParams(location.search);
-const PACKS = ['hand', 'figuren', 'dinge', 'kulisse', 'spielzeug', 'autos', 'bauten', 'fern'];
+const PACKS = ['hand', 'figuren', 'dinge', 'waffen', 'kulisse', 'spielzeug', 'autos', 'bauten', 'grusel', 'kolosse', 'fern'];
 let lobby = null, match = null;
 
 async function boot() {
   initWorld($('bild')); let n = 0; const step = p => p.then(v => { $('fort').value = ++n / (PACKS.length + 1); return v; });
   await Promise.all([step(loadFonts()), ...PACKS.map(p => step(loadPack(p)))]);
-  rig.init(); initFx(); belt.init(); leute.init(); T.applyRed(); $('fort').hidden = true;
+  rig.init(); initFx(); belt.init(); trip.init(); leute.init(); T.applyRed(); $('fort').hidden = true;
   if (O.who < 0 || O.who > 7) O.who = 0; net.local(); await openLobby(); menu();
   Object.assign(window, { G: { net, rig, W, leute, belt, voice, O, get lobby() { return lobby; }, get match() { return match; }, start } });
   document.title = 'Gummibande'; if (q.has('probe')) (await import('../tools/probe-hilfe.js')).default(window.G, q);
