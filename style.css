@@ -4,7 +4,7 @@
 [hidden] { display: none !important; }
 html, body { height: 100%; background: #111; color: #eee; font: 17px/1.4 Text, 'Courier New', monospace; overflow: hidden; }
 #bild { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
-#menue { position: fixed; inset: 0; overflow: auto; padding: 24px clamp(18px, 5vw, 72px); display: flex; flex-direction: column; justify-content: center; gap: 14px; background: linear-gradient(90deg, #0b0b0bf2 0, #0b0b0bcc 34rem, #0b0b0b00 56rem); }
+#menue { position: fixed; z-index: 2; inset: 0; overflow: auto; padding: 24px clamp(18px, 5vw, 72px); display: flex; flex-direction: column; justify-content: center; gap: 14px; background: linear-gradient(90deg, #0b0b0bf2 0, #0b0b0bcc 34rem, #0b0b0b00 56rem); }
 #menue > * { max-width: 30rem; }
 h1 { font: 400 clamp(64px, 11vh, 116px)/.86 Titel, serif; color: #f4f4f4; letter-spacing: .01em; }
 header p { margin-top: 6px; color: #c9c9c9; }
@@ -34,3 +34,4 @@ progress { width: 100%; height: 8px; accent-color: #eee; }
 footer { font-size: 14px; color: #c9c9c9; display: grid; gap: 4px; }
 @media (max-height: 760px) { #menue { gap: 8px; padding-block: 12px; } h1 { font-size: 64px; } .karte { padding: 12px; gap: 9px; } .gross { height: 64px; font-size: 42px; } footer { font-size: 13px; } }
 @media (max-width: 700px) { #menue { background: #0b0b0bcc; justify-content: start; } }
+#diagnose summary { cursor: pointer; } #befund { white-space: pre-wrap; margin: 6px 0 0; font: 13px Text, monospace; }

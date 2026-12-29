@@ -20,7 +20,7 @@ function toggle(b, id, label, on, x, y, w, yes = 'an', no = 'aus') { b.text(labe
 export function settings(extra = []) {
   const b = new Board(0.86, 0.98 + extra.length * 0.09, b => {
     b.text('Einstellungen', b.w / 2, 0.05, { size: 0.08, font: TITLE, align: 'center' }); let y = 0.16; const x = 0.07, w = b.w - 0.14, L = 0.077;
-    toggle(b, 'mic', 'Mikrofon', !voice.muted, x, y, w, voice.state === 'verboten' ? 'gesperrt' : 'an', 'stumm'); y += L; stepper(b, 'voice', 'Stimmen', Math.round(O.voice * 100) + ' %', x, y, w); y += L; stepper(b, 'music', 'Musik', Math.round(O.music * 100) + ' %', x, y, w); y += L; stepper(b, 'sound', 'Geräusche', Math.round(O.sound * 100) + ' %', x, y, w); y += L;
+    toggle(b, 'mic', 'Mikrofon', !voice.muted, x, y, w, voice.state === 'verboten' ? 'gesperrt' : rig.xr && !voice.mic ? 'nicht erlaubt' : 'an', 'stumm'); y += L; stepper(b, 'voice', 'Stimmen', Math.round(O.voice * 100) + ' %', x, y, w); y += L; stepper(b, 'music', 'Musik', Math.round(O.music * 100) + ' %', x, y, w); y += L; stepper(b, 'sound', 'Geräusche', Math.round(O.sound * 100) + ' %', x, y, w); y += L;
     toggle(b, 'turn', 'Drehen', O.turn === 'weich', x, y, w, 'weich', 'in Stufen'); y += L; toggle(b, 'comfort', 'Tunnelblick beim Fahren', O.comfort, x, y, w); y += L; toggle(b, 'hand', 'Haupthand', O.hand === 'links', x, y, w, 'links', 'rechts'); y += L; toggle(b, 'red', 'Blut in Rot', O.red, x, y, w); y += L;
     b.button('fit', 'Augenhöhe neu messen', x, y + 0.01, w, 0.07, { size: 0.045 }); y += 0.1; for (const [id, t] of extra) { b.button(id, t, x, y, w, 0.075); y += 0.09; }
   });

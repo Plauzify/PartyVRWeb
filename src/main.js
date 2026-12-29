@@ -47,15 +47,25 @@ function who() { const w = WHO[O.who]; $('werName').textContent = w.name; $('wer
 function refresh() { const on = net.active; $('raumBox').hidden = on; $('imRaum').hidden = !on; if (on) { $('codeText').textContent = net.code; $('wer-da').textContent = 'Im Raum: ' + net.slots.map((s, i) => s.bot ? `${nameOf(i)} (Bot)` : nameOf(i)).join(', '); } $('mikro').textContent = voice.state === 'verboten' ? 'Mikrofon gesperrt' : voice.muted ? 'Mikrofon aus' : 'Mikrofon an'; rig.setWho(net.slots[net.mySlot()]?.who ?? O.who); }
 function me() { net.setMe($('name').value.trim(), O.who); rig.setWho(O.who); save(); who(); }
 async function wake() { initSound(); preload(['klick', 'zug', 'pust', 'feuerzeug', 'glut']); music('menue'); if (!voice.muted) await voice.open(); refresh(); }
+/** Ton und Mikrofon anstoßen, aber nicht auf die Antwort warten: Die Stimme kommt nach, sobald das Mikrofon erlaubt ist. */
+const wecke = () => Promise.race([wake(), new Promise(r => setTimeout(r, 900))]);
+const frei = () => voice.muted || voice.mic || voice.state === 'verboten' || voice.recht === 'granted' || voice.recht === 'denied';
 const busy = async (txt, f) => { note(txt); for (const b of [$('auf'), $('beitritt').lastElementChild]) b.disabled = true; try { await f(); note(''); } catch (e) { note(e.message); if (!net.active) net.local(); } for (const b of [$('auf'), $('beitritt').lastElementChild]) b.disabled = false; lobby?.refresh(); refresh(); };
 async function menu() {
   $('name').value = O.name; who(); refresh(); $('name').addEventListener('change', me); for (const d of [-1, 1]) $(d < 0 ? 'wer-' : 'wer+').onclick = () => { O.who = (O.who + d + 8) % 8; me(); };
-  $('mikro').onclick = async () => { voice.mute(voice.state === 'aus' ? false : !voice.muted); await wake(); save(); }; $('auf').onclick = async () => { me(); await wake(); await busy('Raum wird eröffnet …', () => net.host()); };
-  $('beitritt').onsubmit = async e => { e.preventDefault(); const c = $('code').value.trim(); if (!c) return note('Tippe zuerst den Raumcode ein.'); me(); await wake(); await busy('Verbinde …', () => net.join(c)); }; $('weg').onclick = () => { net.leave(); lobby?.refresh(); refresh(); };
+  $('mikro').onclick = async () => { voice.mute(voice.state === 'aus' ? false : !voice.muted); await wake(); save(); }; $('auf').onclick = async () => { me(); await wecke(); await busy('Raum wird eröffnet …', () => net.host()); };
+  $('beitritt').onsubmit = async e => { e.preventDefault(); const c = $('code').value.trim(); if (!c) return note('Tippe zuerst den Raumcode ein.'); me(); await wecke(); await busy('Verbinde …', () => net.join(c)); }; $('weg').onclick = () => { net.leave(); lobby?.refresh(); refresh(); };
   $('link').onclick = async () => { const u = new URL(location.href); u.search = '?raum=' + net.code; try { await navigator.clipboard.writeText(u.href); note('Link kopiert.'); } catch { note(u.href); } }; if (q.get('raum')) { $('code').value = q.get('raum').toUpperCase().slice(0, 5); note('Einladung gefunden. Namen eintragen und auf „Beitreten“ drücken.'); }
   const vr = $('vr'), flat = $('flach'); flat.disabled = false; let ok = false; try { ok = await navigator.xr?.isSessionSupported('immersive-vr'); } catch { /* kein WebXR */ } vr.disabled = !ok; vr.textContent = ok ? 'In VR spielen' : 'Keine VR-Brille gefunden'; if (!ok) note(isSecureContext ? 'Öffne diese Seite im Browser der Quest, um in VR zu spielen.' : 'VR braucht eine Adresse mit https.');
-  vr.onclick = async () => { me(); vr.disabled = true; try { const s = rig.enterVR(); wake(); await s; note(''); } catch (e) { note('VR ließ sich nicht starten: ' + e.message); } vr.disabled = false; };
-  flat.onclick = () => { me(); wake(); $('menue').hidden = true; play('klick'); }; rig.onLeave = () => { $('menue').hidden = false; refresh(); };
+  let wartet = false; vr.onclick = async () => { // zweiter Druck während der offenen Mikrofonfrage: ohne Mikrofon hinein
+    me(); let gefragt = false;
+    try {
+      if (!frei() && !wartet) { gefragt = wartet = true; note('Beantworte zuerst die Frage nach dem Mikrofon. Ohne Mikrofon geht es mit einem zweiten Druck weiter.'); await wake(); wartet = false; if (rig.xr) return; }
+      vr.disabled = true; const s = rig.enterVR(); initSound(); if (voice.recht === 'granted') wake(); else { preload(['klick', 'zug', 'pust', 'feuerzeug', 'glut']); music('menue'); } await s; note('');
+    } catch (e) { note(gefragt ? 'Drücke jetzt noch einmal auf „In VR spielen“.' : 'VR ließ sich nicht starten: ' + e.message); } vr.disabled = false;
+  };
+  $('diagnose').ontoggle = () => { $('befund').textContent = [`Sitzung: ${rig.spur?.join(' | ') || 'noch keine'}`, `Netz: ${net.active ? (net.isHost ? 'Gastgeber' : 'Gast') : 'kein Raum'}, ${net.humans().length} Personen`, `Mikrofon: ${voice.state}, Erlaubnis ${voice.recht ?? 'unbekannt'}`, `Bilder je Sekunde: ${Math.round(W.fps)}`, `Fehler: ${W.fehler.join(' | ') || 'keine'}`].join('\n'); };
+  flat.onclick = () => { me(); wake(); $('menue').hidden = true; play('klick'); }; rig.onLeave = () => { $('menue').hidden = false; $('diagnose').open = false; refresh(); };
   const pause = new Pause(); rig.onMenu = () => pause.toggle(); pause.onQuit = () => { if (!match) { $('menue').hidden = false; W.renderer.xr.getSession()?.end(); } else if (net.isHost) net.send('schluss'); else { net.leave(); match.stop(); } }; pause.inMatch = () => !!match; rig.onFit = () => { lobby?.place(); };
 }
 boot().catch(e => { console.error(e); note('Laden fehlgeschlagen: ' + e.message); });

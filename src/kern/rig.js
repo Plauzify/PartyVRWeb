@@ -1,10 +1,10 @@
 // Der Spieler: Quest-Brille mit zwei Controllern, ohne Brille Maus und Tastatur.
 // rig ist der Boden unter den Füßen. Beim Start der VR-Sitzung wird die Augenhöhe auf 1,6 m gebracht, egal ob man sitzt oder steht.
 import * as THREE from 'three';
-import { W, tick, clamp, damp, wrap, v3 } from './welt.js';
+import { W, tick, clamp, damp, wrap, v3, sicher } from './welt.js';
 import { O } from './optionen.js';
 import { HandModel } from './hand.js';
-import { allBoards } from './text.js';
+import { allBoards, Board, TITLE } from './text.js';
 import { play } from './ton.js';
 
 export const EYE = 1.6;
@@ -53,10 +53,24 @@ class Rig extends THREE.Group {
     await this.useSession(s); return s;
   }
   async useSession(s) {
-    s.addEventListener('end', () => { this.xr = false; this.off.position.set(0, 0, 0); this.sources = []; this.cam.fov = 75; this.cam.updateProjectionMatrix(); dispatchEvent(new Event('resize')); this.onLeave?.(); });
-    await W.renderer.xr.setSession(s); this.xr = true; this.session = s; this.fit = 0.7; // kurz warten, bis die Kopflage stimmt
-    try { const r = [...(s.supportedFrameRates ?? [])].filter(f => f <= 90.5); if (r.length) await s.updateTargetFrameRate(Math.max(...r)); } catch { /* bleibt beim Standard */ }
-    this.sources = [...s.inputSources]; s.addEventListener('inputsourceschange', () => { this.sources = [...s.inputSources]; });
+    // Druck ohne Gamepad: Handerkennung und manche Controller melden sich nur über Ereignisse
+    this.session = s; this.druck = new Map(); this.stumm = 0; this.spur = []; this.gesehen = false; this._notiz('Start');
+    for (const [ev, k, v] of [['selectstart', 't', 1], ['selectend', 't', 0], ['squeezestart', 'g', 1], ['squeezeend', 'g', 0]]) s.addEventListener(ev, e => { const d = this.druck.get(e.inputSource) ?? { t: 0, g: 0 }; d[k] = v; this.druck.set(e.inputSource, d); });
+    s.addEventListener('inputsourceschange', () => this._notiz('Wechsel')); s.addEventListener('visibilitychange', () => this._notiz('Sicht ' + s.visibilityState));
+    s.addEventListener('end', () => { this._notiz('Ende'); this.xr = false; this.hinweis?.removeFromParent(); this.off.position.set(0, 0, 0); this.cam.fov = 75; this.cam.updateProjectionMatrix(); dispatchEvent(new Event('resize')); this.onLeave?.(); });
+    await W.renderer.xr.setSession(s); this.xr = true; this.fit = 0.7; // kurz warten, bis die Kopflage stimmt
+    // Nicht darauf warten: Manche Brillen antworten hier nie.
+    try { const r = [...(s.supportedFrameRates ?? [])].filter(f => f <= 90.5), m = Math.max(...r); if (r.length && s.frameRate !== m) s.updateTargetFrameRate(m)?.catch?.(() => {}); } catch { /* bleibt beim Standard */ }
+  }
+  /** Ablauf der Sitzung für die Diagnose */
+  _notiz(t) { const q = [...(this.session?.inputSources ?? [])].map(x => `${x.handedness}:${x.profiles?.[0] ?? '?'}${x.gamepad ? '' : ' ohne Tasten'}${x.gripSpace ? '' : ' ohne Griff'}`); this.t0 = t === 'Start' ? performance.now() : this.t0 ?? 0; this.spur.push(`${((performance.now() - this.t0) / 1000).toFixed(1)}s ${t} [${q.join(', ')}]`); if (this.spur.length > 14) this.spur.splice(1, 1); }
+  /** Kommen keine Hände an, sagt eine Schrift vor den Augen, was hilft */
+  _hinweis(dt) {
+    const da = this.hands.some(h => h.active); if (da) { if (!this.gesehen) { this.gesehen = true; this._notiz('Hände da'); } this.stumm = 0; } else if (this.session?.visibilityState === 'visible') this.stumm += dt / (W.tempo || 1);
+    const an = this.stumm > 3, n = this.session.inputSources?.length ?? 0;
+    if (!an) { this.hinweis?.removeFromParent(); return; }
+    const h = this.hinweis ??= (() => { const t = new Board(0.92, 0.46, t => { t.text('Keine Controller erkannt', 0.46, 0.035, { size: 0.085, font: TITLE, align: 'center', fit: 0.84 }); t.text(`Nimm beide Controller in die Hand und drücke eine Taste. Hilft das nicht: Meta-Taste drücken und oben im Browser auf „Fortsetzen“ gehen.\n(${t.n} gemeldet)`, 0.07, 0.155, { size: 0.04, width: 0.78 }); }); t.position.set(0, -0.08, -1.05); t.mesh.renderOrder = 90; t.mesh.material.depthTest = false; return t; })();
+    if (h.n !== n) { h.n = n; h.redraw(); } if (h.parent !== this.cam) { this.cam.add(h); this._notiz('Keine Hände'); }
   }
   /** Augenhöhe neu auf 1,6 m bringen */
   calibrate() { if (this.xr) { this.cam.updateMatrixWorld(); this.lift = EYE - this.cam.position.y; this.off.position.y = this.lift; } }
@@ -93,23 +107,24 @@ class Rig extends THREE.Group {
   turnBy(a) { const p = this.feet; if (!this.xr) { this.look.y += a; return; } this.rotation.y += a; this.updateMatrixWorld(true); const h = A.setFromMatrixPosition(this.cam.matrixWorld); this.position.x += p.x - h.x; this.position.z += p.z - h.z; this.updateMatrixWorld(true); }
 
   update(dt) {
-    if (this.xr) this._xr(dt); else this._desk(dt);
-    if (this.walk) this._walk(dt);
+    sicher(() => { if (this.xr) { this._xr(dt); this._hinweis(dt); } else this._desk(dt); });
+    if (this.walk) sicher(() => this._walk(dt));
     if (this.seatObj && this.riding) this._ride();
-    this.updateMatrixWorld(true); W.onListener?.(); this._ui(); this._veil(dt);
+    this.updateMatrixWorld(true); sicher(() => W.onListener?.()); sicher(() => this._ui()); this._veil(dt); // Fehler in Ton oder Tafeln dürfen die Hände nicht abschalten
     for (const h of this.hands) { const m = h.model; m.visible = h.active && !this.hideHands; m.scale.setScalar(this.scale.x); m.position.copy(h.pos); m.quaternion.copy(h.quat); m.pose = h.pose ?? (h.a ? 'finger' : h.gadget ? h.gadget.pose : h.item ? h.itemPose : h.any ? 'faust' : h.beam.visible ? 'zeigen' : 'offen'); m.update(dt, !this.xr); }
   }
   _xr(dt) {
     if (this.fit > 0) { this.fit -= dt; if (this.fit <= 0) { this.calibrate(); this.onFit?.(); } }
     const f = W.renderer.xr.getFrame(), ref = W.renderer.xr.getReferenceSpace(); for (const h of this.hands) h.active = false; if (!f || !ref) return;
-    for (const src of this.sources ?? []) {
-      if (!src.gripSpace || !src.gamepad) continue; const h = src.handedness === 'left' ? this.L : src.handedness === 'right' ? this.R : null; if (!h) continue;
-      const g = f.getPose(src.gripSpace, ref), t = f.getPose(src.targetRaySpace, ref); if (!g || !t) continue;
-      h.active = true; h.pad = src.gamepad; const p = g.transform.position, o = t.transform.orientation;
+    // Jedes Bild frisch nachsehen: Der Quest-Browser meldet Controller manchmal spät und ohne Ereignis. Echte Tasten gehen vor.
+    for (const src of [...(this.session?.inputSources ?? [])].sort((a, b) => (b.gamepad ? 1 : 0) - (a.gamepad ? 1 : 0))) {
+      if (src.targetRayMode && src.targetRayMode !== 'tracked-pointer') continue; const h = src.handedness === 'left' ? this.L : src.handedness === 'right' ? this.R : this.R.active ? this.L : this.R; if (h.active) continue;
+      let g = null, t = null; try { t = f.getPose(src.targetRaySpace, ref); g = src.gripSpace ? f.getPose(src.gripSpace, ref) : null; } catch { continue; } g ??= t; t ??= g; if (!g) continue;
+      h.active = true; h.pad = src.gamepad ?? null; const p = g.transform.position, o = t.transform.orientation;
       // Zeigerichtung vom Strahl, Lage vom Griff. Das Handgelenk liegt ein Stück hinter der Griffmitte.
       Q.set(o.x, o.y, o.z, o.w); B.set(0, 0.0, 0.055).applyQuaternion(Q); h.k = this.scale.x; A.set(p.x + B.x, p.y + B.y, p.z + B.z).applyMatrix4(this.off.matrixWorld); h.pos.copy(A); this.off.getWorldQuaternion(h.quat); h.quat.multiply(Q);
-      const b = src.gamepad.buttons, x = src.gamepad.axes; h.stick.x = Math.abs(x[2] ?? 0) > 0.12 ? x[2] : 0; h.stick.y = Math.abs(x[3] ?? 0) > 0.12 ? x[3] : 0; const pb = h.b; h.a = !!b[4]?.pressed; h.b = !!b[5]?.pressed; if (h.b && !pb) this.onMenu?.();
-      h._keys(b[0]?.value ?? 0, b[1]?.value ?? 0, dt);
+      const b = src.gamepad?.buttons ?? [], x = src.gamepad?.axes ?? [], d = b.length ? null : this.druck.get(src); h.stick.x = Math.abs(x[2] ?? 0) > 0.12 ? x[2] : 0; h.stick.y = Math.abs(x[3] ?? 0) > 0.12 ? x[3] : 0; const pb = h.b; h.a = !!b[4]?.pressed; h.b = !!b[5]?.pressed; if (h.b && !pb) this.onMenu?.();
+      const zieh = b[0]?.value ?? d?.t ?? 0; h._keys(zieh, b.length > 1 ? b[1].value : Math.max(d?.g ?? 0, zieh), dt); // Nur eine Taste (Finger zusammen): Sie greift auch
     }
     for (const h of this.hands) if (!h.active) h._keys(0, 0, dt);
   }

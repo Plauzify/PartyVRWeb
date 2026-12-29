@@ -1,13 +1,16 @@
 // Voicechat: Jede Brille ruft jede andere direkt an. Die Stimmen kommen im Raum von dort, wo die Figur steht.
 import { audio, output, panner, move } from '../kern/ton.js';
 import { O } from '../kern/optionen.js';
+import { W } from '../kern/welt.js';
 
 class Voice {
-  constructor() { this.mic = null; this.calls = new Map(); this.muted = !O.mic; this.state = 'aus'; this.mutedPeers = new Set(); this.near = 5; this.pending = null; }
-  /** Mikrofon holen. Muss aus einem Klick kommen, der Browser fragt nach. */
+  constructor() { this.mic = null; this.calls = new Map(); this.muted = !O.mic; this.state = 'aus'; this.mutedPeers = new Set(); this.near = 5; this.pending = null; this.recht = null; this._recht(); }
+  /** Hat der Browser das Mikrofon schon erlaubt? 'granted', 'prompt', 'denied' oder null (sagt er nicht) */
+  async _recht() { try { const r = await navigator.permissions.query({ name: 'microphone' }); this.recht = r.state; r.onchange = () => { this.recht = r.state; }; } catch { /* unbekannt */ } }
+  /** Mikrofon holen. Muss aus einem Klick kommen, der Browser fragt nach. In VR nie fragen: Solange die Frage offen ist, gibt die Brille keine Controller frei. */
   async open() {
-    if (this.mic) return true; if (this.pending) return this.pending;
-    this.pending = (async () => { try { this.mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } }); this.state = 'an'; this.mute(this.muted); this._meter(); this._nachreichen(); return true; } catch (e) { this.state = e.name === 'NotAllowedError' ? 'verboten' : 'fehlt'; return false; } finally { this.pending = null; } })(); return this.pending;
+    if (this.mic) return true; if (W.renderer?.xr.isPresenting && this.recht !== 'granted') return false; if (this.pending) return this.pending;
+    this.pending = (async () => { try { this.mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } }); this.state = 'an'; this.recht = 'granted'; this.mute(this.muted); this._meter(); this._nachreichen(); return true; } catch (e) { this.state = e.name === 'NotAllowedError' ? 'verboten' : 'fehlt'; return false; } finally { this.pending = null; } })(); return this.pending;
   }
   /** Mikrofon kam erst nach dem Anruf (oder neu nach dem Aufwachen der Brille): stummen Ersatz in laufenden Gesprächen austauschen */
   _nachreichen() {

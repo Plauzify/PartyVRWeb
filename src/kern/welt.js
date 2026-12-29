@@ -4,6 +4,12 @@ import { U } from './tusche.js';
 
 export const W = { renderer: null, scene: null, camera: null, t: 0, dt: 0, fps: 72, tempo: 1 };
 const ticks = new Set();
+/** Fehler je Meldung nur einmal in die Konsole, die letzten bleiben für die Diagnose im Menü */
+W.fehler = [];
+export function melde(e) { const t = e?.message ?? String(e); if (W.fehler.includes(t)) return; W.fehler.push(t); if (W.fehler.length > 12) W.fehler.shift(); console.error(e); }
+/** Einen Teil des Bildes rechnen, ohne dass sein Fehler die anderen mitreißt */
+export function sicher(f) { try { return f(); } catch (e) { melde(e); } }
+addEventListener('error', e => { const t = e.message; if (t && !W.fehler.includes(t)) W.fehler.push(t); });
 
 export function initWorld(canvas) {
   const r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -18,8 +24,8 @@ export function initWorld(canvas) {
   const step = draw => {
     const now = performance.now(), raw = (now - last) / 1000; last = now;
     W.dt = Math.min(raw, 0.1) * W.tempo; W.t += W.dt; U.uTime.value = W.t; W.fps += (1 / Math.max(raw, 0.001) - W.fps) * 0.03;
-    for (const f of [...ticks]) { try { f(W.dt, W.t); } catch (e) { console.error(e); } }
-    try { W.late?.(); } catch (e) { console.error(e); }
+    for (const f of [...ticks]) { try { f(W.dt, W.t); } catch (e) { melde(e); } }
+    try { W.late?.(); } catch (e) { melde(e); }
     if (draw) r.render(W.scene, W.camera);
   };
   r.setAnimationLoop(() => step(true));
