@@ -34,14 +34,14 @@ Rauchen: Schachtel am Gürtel greifen, Zigarette an den Mund halten, Feuerzeug z
 
 Statische Seite ohne Bauschritt: Three.js und WebXR für die Darstellung, PeerJS für die Verbindung. Die Geräte sprechen direkt miteinander, der öffentliche PeerJS-Dienst vermittelt nur den Raumcode. Wer den Raum eröffnet hat, hält ihn offen. Geht diese Person, endet die Partie.
 
-Alle Modelle, Töne und Texturen entstehen aus Quelltext in `tools/`:
+Modelle und Texturen entstehen aus Quelltext, die Klänge sind aus dem Godot-Vorgänger des Spiels umgewandelt. Werkzeuge dazu und zum Prüfen liegen in `tools/`:
 
 ```
 npm install
 npm start                  # örtlicher Server
 node tools/modelle.mjs     # Modelle neu backen (assets/*.pak)
 node tools/fern.mjs        # vereinfachte Fassungen für die Ferne
-node tools/ton.mjs         # Klänge und Musik neu erzeugen
+node tools/ton.mjs ORDNER  # WAV-Dateien aus ORDNER in kleine MP3 wandeln
 node tools/vr.mjs lobby    # Durchlauf mit nachgestellter Quest 3
 node tools/kann.mjs        # jedes Minispiel mit nachgestellten Controllern
 node tools/netz.mjs        # drei Geräte in einem Raum, samt Stimme
