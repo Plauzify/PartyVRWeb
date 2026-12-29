@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gummibande</title>
+<meta name="description" content="Schwarz-weißes Horror-Partyspiel für die Meta Quest 3, direkt im Browser. Mit Freunden, Voicechat und Minispielen.">
+<meta name="theme-color" content="#111111">
+<link rel="icon" href="assets/symbol.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.min.js"}}</script>
+</head>
+<body>
+<canvas id="bild"></canvas>
+<main id="menue">
+  <header>
+    <h1>Gummibande</h1>
+    <p>Ein Partyspiel für bis zu vier verkommene Gestalten</p>
+  </header>
+  <section class="karte">
+    <div class="zeile">
+      <label>Dein Name<input id="name" maxlength="14" autocomplete="off" spellcheck="false" placeholder="Name"></label>
+      <button id="mikro" type="button">Mikrofon an</button>
+    </div>
+    <div class="wer"><button id="wer-" type="button" aria-label="Vorige Figur">‹</button><div><strong id="werName"></strong><span id="werText"></span></div><button id="wer+" type="button" aria-label="Nächste Figur">›</button></div>
+    <div id="raumBox">
+      <div class="zeile"><button id="auf" type="button">Raum eröffnen</button><form id="beitritt"><input id="code" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Raumcode" aria-label="Raumcode"><button type="submit">Beitreten</button></form></div>
+    </div>
+    <div id="imRaum" hidden><div class="zeile"><p class="code" id="codeText"></p><button id="link" type="button">Link kopieren</button><button id="weg" type="button">Verlassen</button></div><p id="wer-da"></p></div>
+    <p id="info" role="status"></p>
+    <button id="vr" class="gross" type="button" disabled>Lädt …</button>
+    <button id="flach" class="klein" type="button" disabled>Ohne Brille am Bildschirm spielen</button>
+    <progress id="fort" max="1" value="0"></progress>
+  </section>
+  <footer>
+    <p><b>Am Gürtel:</b> links die Zigaretten, rechts das Feuerzeug. Mit der Greiftaste herausziehen, Zigarette an den Mund halten und anzünden.</p>
+    <p><b>Tasten:</b> A oder X zeigt den Mittelfinger, B oder Y öffnet das Menü.</p>
+  </footer>
+</main>
+<script src="vendor/peerjs.min.js"></script>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

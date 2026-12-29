@@ -1,0 +1,17 @@
+<!doctype html><meta charset="utf-8"><title>Figuren</title><style>body{margin:0;overflow:hidden}</style>
+<script type="importmap">{"imports":{"three":"../vendor/three.min.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { mood, U } from '../src/kern/tusche.js';
+import { loadPack, make } from '../src/kern/modelle.js';
+import { Figur, GEST } from '../src/figuren/figur.js';
+const q = new URLSearchParams(location.search), r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.outputColorSpace = THREE.LinearSRGBColorSpace; r.setSize(innerWidth, innerHeight); document.body.append(r.domElement);
+const s = new THREE.Scene(); s.background = new THREE.Color(0.55, 0.55, 0.55); mood({ sun: [0.5, 0.8, 0.6], shade: 0.55, shadow: 0.16 });
+await loadPack('figuren', '../assets/'); await loadPack('dinge', '../assets/');
+const g = new THREE.Mesh(new THREE.PlaneGeometry(60, 60).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.66, 0.66, 0.66) })); g.position.y = -0.005; s.add(g);
+const list = [['ruhe', 0], ['jubel', 0], ['finger', 0], ['trauer', 0], ['winken', 0], ['ruhe', 3], ['ruhe', 1.2], ['sitz', 0]], F = [];
+list.forEach(([ge, sp], i) => { const f = new Figur(i); f.position.set((i - 3.5) * 1.05, 0, 0); f.rotation.y = Math.PI - 0.35; s.add(f); f.ge = ge; f.sp = sp; if (ge === 'sitz') { f.sit = true; } if (i === 5) f.hold('R', make('beil')); if (i === 6) f.hold('R', make('pistole')); F.push(f); });
+const cam = new THREE.PerspectiveCamera(30, innerWidth / innerHeight, 0.05, 100); cam.position.set(+(q.get('x') ?? 0), 1.35, +(q.get('z') ?? 8.8)); cam.lookAt(+(q.get('x') ?? 0), 0.95, 0);
+const dt = 1 / 60; for (let k = 0; k < 95; k++) { const t = k * dt; for (const f of F) { if (f.ge === 'sitz') { GEST.ruhe(f, t); f.head.p.set(0, 1.25, 0); f.hand.L.p.set(-0.18, 1.02, -0.36); f.hand.R.p.set(0.18, 1.02, -0.36); } else GEST[f.ge](f, t, f.position.x); f.voice = f.ge === 'jubel' ? 0.6 : 0; if (f.sp) f.translateZ(-f.sp * dt * 0.3 * (k < 90 ? 1 : 1)); f.update(dt); if (f.sp) f.vel.set(0, 0, 0).add(new THREE.Vector3(0, 0, -f.sp).applyQuaternion(f.quaternion)); } }
+r.render(s, cam); document.title = 'fertig';
+</script>

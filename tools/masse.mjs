@@ -1,0 +1,3 @@
+// Maße aller Modelle ausgeben: node tools/masse.mjs [paket …]
+import { readFileSync, readdirSync } from 'node:fs'; import { gunzipSync } from 'node:zlib';
+const want = process.argv.slice(2); for (const f of readdirSync('assets').filter(f => f.endsWith('.pak'))) { const p = f.slice(0, -4); if (want.length && !want.includes(p)) continue; const b = gunzipSync(readFileSync('assets/' + f)), n = b.readUInt32LE(0), h = JSON.parse(b.subarray(4, 4 + n)); console.log('# ' + p); for (const [id, m] of Object.entries(h)) console.log(id, m.lo.map((v, i) => v.toFixed(2) + '..' + (v + m.span[i]).toFixed(2)).join(' '), m.i / 3 | 0, m.points && Object.keys(m.points).length ? JSON.stringify(m.points) : ''); }

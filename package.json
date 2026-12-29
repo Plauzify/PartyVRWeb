@@ -1,0 +1,26 @@
+{
+  "name": "gummibande-web",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Gummibande: VR-Partyspiel im Browser für Meta Quest 3",
+  "scripts": {
+    "start": "node tools/server.mjs",
+    "modelle": "node tools/modelle.mjs",
+    "ton": "node tools/ton.mjs",
+    "test": "node tools/probe.mjs"
+  },
+  "dependencies": {
+    "peerjs": "^1.5.5",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@breezystack/lamejs": "^1.2.7",
+    "@fontsource/jolly-lodger": "^6.0.0",
+    "@fontsource/special-elite": "^6.0.0",
+    "esbuild": "^0.28.2",
+    "iwer": "^2.10.0",
+    "meshoptimizer": "^1.3.0",
+    "puppeteer-core": "^26.3.0"
+  }
+}

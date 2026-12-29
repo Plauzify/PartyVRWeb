@@ -1,0 +1,26 @@
+<!doctype html><meta charset="utf-8"><title>Werkstatt</title>
+<style>body{margin:0;background:#999;overflow:hidden}</style>
+<script type="importmap">{"imports":{"three":"../vendor/three.min.js"}}</script>
+<script type="module">
+// Modelle ansehen: werkstatt.html?paket=figuren&m=ratte,metzger&dreh=30&zoom=1&hoch=10
+import * as THREE from 'three';
+import { mood, U } from '../src/kern/tusche.js';
+import { loadPack, make, geo, info, skinned } from '../src/kern/modelle.js';
+const q = new URLSearchParams(location.search), r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+r.outputColorSpace = THREE.LinearSRGBColorSpace;
+r.setPixelRatio(1); r.setSize(innerWidth, innerHeight); document.body.append(r.domElement);
+const s = new THREE.Scene(); s.background = new THREE.Color(+(q.get('bg') ?? 0.62), +(q.get('bg') ?? 0.62), +(q.get('bg') ?? 0.62));
+mood({ sun: [0.5, 0.75, 0.6], shade: 0.55 }); U.uLine.value = +(q.get('linie') ?? 0.0009);
+const all = await loadPack(q.get('paket'), '../assets/'), ids = q.get('m') ? q.get('m').split(',') : all;
+const n = ids.length, cols = +(q.get('spalten') ?? Math.ceil(Math.sqrt(n * innerWidth / innerHeight))), rows = Math.ceil(n / cols), W = innerWidth / cols, H = innerHeight / rows;
+r.autoClear = false; r.setScissorTest(true);
+ids.forEach((id, i) => {
+  const o = info(id).bones ? skinned(id).group : make(id), g = geo(id), b = g.boundingSphere, sc = new THREE.Scene(); sc.background = s.background; sc.add(o);
+  const cam = new THREE.PerspectiveCamera(25, W / H, 0.01, 500), a = (+(q.get('dreh') ?? 30)) * Math.PI / 180, e = (+(q.get('hoch') ?? 10)) * Math.PI / 180;
+  const fit = Math.min(1, W / H), d = b.radius / Math.sin(12.5 * Math.PI / 180) / fit / (+(q.get('zoom') ?? 1)), c = b.center.clone(); c.y += b.radius * +(q.get('y') ?? 0);
+  cam.position.set(c.x + Math.sin(a) * Math.cos(e) * d, c.y + Math.sin(e) * d, c.z + Math.cos(a) * Math.cos(e) * d); cam.lookAt(c);
+  const x = (i % cols) * W, y = innerHeight - (Math.floor(i / cols) + 1) * H;
+  r.setViewport(x, y, W, H); r.setScissor(x, y, W, H); r.render(sc, cam);
+});
+document.title = 'fertig';
+</script>

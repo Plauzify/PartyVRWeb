@@ -1,0 +1,3 @@
+#!/bin/sh
+# Pakete bauen und Fehler kurz melden: sh tools/bau.sh paket …
+timeout 115 node tools/modelle.mjs "$@" | grep -E "^FEHLER|Modelle,|^    at .*tools/dinge" | awk '/FEHLER/{n=0} {if (/at /) {if (n++<1) print} else print}' | cut -c1-220
