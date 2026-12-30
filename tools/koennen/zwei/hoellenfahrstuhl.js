@@ -1,0 +1,6 @@
+// Kurbeln, bis die Arme lahm sind, sonst Ghule schlagen und wieder tauschen
+export default async function (g, h) {
+  const { v3, bild, hand, knopf, me, zug, V, rig } = h, t = g.team(me), Z = v3(0, 0, -1), j = g.partner(me); this.s = 'h' + g.T[t].S.s.h.toFixed(0) + ' lahm ' + (g.lahm[me] ?? 0).toFixed(1);
+  if (g.wer[t] !== me) { knopf('L', 0, 'squeeze'); knopf('R', 0, 'squeeze'); const G = g.G[t].find(x => !x.tot); if (G) { const o = g.gp(t, G), a = v3(o.x * 0.6 + rig.head.x * 0.4, 1.55, -0.15), b = v3(a.x, 1.1, -0.45); await zug('R', a, b, 0.12, k => v3((o.x - a.x) * 0.6 * k, 1 - k * 1.05, -0.2 - k).normalize()); await V.warte(0.15); return; } if ((g.lahm[me] ?? 0) < 0.2 && Math.max(g.lahm[j] ?? 0, g.T[t].S.s.l) > 0.5) { hand('L', g.kg(t), Z); await bild(); await bild(); hand('L', g.kg(t), Z); knopf('L', 1, 'squeeze'); await V.warte(0.3); } else hand('R', v3(rig.head.x + 0.2, 1.3, -0.2), v3(0, 0.8, -0.5).normalize()); return bild(); }
+  const s = 'L'; if (!g.halt_?.[s] || g.halt_[s].n !== 'kurbel') { knopf(s, 0, 'squeeze'); hand(s, g.kg(t), Z); await bild(); await bild(); knopf(s, 1, 'squeeze'); await bild(); } for (let q = 0; q < 20 && g.wer[t] === me; q++) { hand(s, g.kg(t, g.T[t].S.s.a + 0.22), Z); await bild(); }
+}

@@ -1,0 +1,11 @@
+// Kopf holen, dribbeln, werfen. Vor dem Biss abgeben.
+export default async function (g, h) {
+  const { v3, bild, hand, knopf, me, rig, gehe, stick, zug } = h, k = g.kopf, t = g.team(me), Z = v3(0, 0, -1), f = rig.feet, ziel = g._ziel(t, f), zu = ziel.p.clone().sub(f).setY(0), d = zu.length(), D = zu.clone().normalize(), S = (vorn, hoch, seit = 0.15) => rig.head.setY(0).addScaledVector(D, vorn).add(v3(-D.z * seit, hoch, D.x * seit)); if (!k.hand && this.t0 === undefined) this.t0 = 0;
+  if (k.hand?.[0] === me) {
+    if (d < 3.4 || g.wut > 0.55) { stick('L', 0, 0); const a = S(0.05, 1.5), T = 0.95 + d * 0.1, v = ziel.p.clone().add(v3(0, 0.1, 0)).sub(S(0.5, 1.95)).divideScalar(T); v.y += 4.4 * T / 2; const n = v.length(), r = v.clone().normalize(); await zug('R', rig.R.pos.clone(), a, 0.2, D); const e = S(0.5, 1.95), s = e.clone().addScaledVector(r, -0.45), tempo = n / 1.3; await zug('R', a, s, 0.12, D); let los = false; await zug('R', s, s.clone().addScaledVector(r, 0.75), 0.75 / tempo, D, q => { if (q > 0.6 && !los) { los = true; knopf('R', 0, 'squeeze'); } }); knopf('R', 0, 'squeeze'); h.V.log.push('Wurf aus ' + d.toFixed(1)); return h.V.warte(0.25); }
+    // Fallen lassen und mit der flachen Hand weiterschlagen
+    knopf('R', 0, 'squeeze'); hand('R', S(0.35, 1.15), D); await bild(); this.dr = 1; return bild();
+  }
+  if (!k.hand && k.wer === me && this.dr) { gehe(ziel.p.x, ziel.p.z); const p = k.p; if (p.y > 0.75 && k.v.y > -0.6 && p.distanceTo(rig.head) < 1.3) { if (d < 3.4) { this.dr = 0; } else { const a = p.clone().add(v3(0, 0.24, 0)); await zug('R', a, a.clone().add(v3(0, -0.22, 0)), 0.08, D); this.dn = (this.dn ?? 0) + 1; if (this.dn === 3) h.V.log.push('dribbelt'); return; } } else { hand('R', p.clone().add(v3(0, 0.45, 0)), D); return bild(); } }
+  const p = k.p.clone(), n = p.clone().sub(f).setY(0).length(); if (k.hand && g.freund(me, k.hand[0])) { gehe(ziel.p.x - ziel.w.x * 2.4 + 1.4, ziel.p.z - ziel.w.z * 2.4); return bild(); } gehe(p.x, p.z); if (n < 0.75 && p.y < 2.1) { hand('R', p.clone().add(v3(0, 0.02, 0)), D); await bild(); knopf('R', 1, 'squeeze'); await bild(); await bild(); if (k.hand?.[0] !== me) { knopf('R', 0, 'squeeze'); await bild(); } } return bild();
+}

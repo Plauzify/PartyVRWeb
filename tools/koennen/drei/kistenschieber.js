@@ -1,0 +1,10 @@
+/** Kranführer: Hebel zum Ziel, Kette ziehen. Unten: ausweichen, Kante greifen, ziehen */
+export default async function (g, h) {
+  const { rig, v3, hand, knopf, bild, gehe, blick, stick, me, V, zug } = h, K = rig.head, f = rig.feet, A = 1.3, H = 1.1, zx = k => (k % 5 - 2) * A, zz = k => (Math.floor(k / 5) - 1) * A;
+  if (g.solo === me) {
+    blick(0, -0.8); const o = v3(0.4, 9.1 + 1.25, 2.75 - 0.42), D = v3(0, -0.4, -1), kp = v3(-0.42, 9.1 + 1.35, 2.75 - 0.45), pal = (p, d) => p.clone().addScaledVector(d.clone().normalize(), -0.062); const z = g.wache.map(j => g.ort(j)).sort((a, b) => b.y - a.y)[0] ?? v3(); if (g.fass_ !== 'hebel') { knopf('R', 0, 'squeeze'); hand('R', pal(o, D), D); await V.warte(0.1); knopf('R', 1, 'squeeze'); await V.warte(0.08); return; }
+    const X = z.x - g.kran.v[0], Z = z.z - g.kran.v[1], w = q => Math.max(-0.12, Math.min(0.12, q * 0.2)); hand('R', pal(o.clone().add(v3(w(X), 0, w(Z))), D), D); await bild(); if (Math.hypot(X, Z) < 0.5 && g.t - g.neuT > 1.6) { const q = pal(kp, v3(0, 0.2, -1)); hand('L', q, v3(0, 0.2, -1)); await V.warte(0.1); knopf('L', 1, 'squeeze'); await V.warte(0.08); await zug('L', q, q.clone().add(v3(0, -0.22, 0)), 0.15, v3(0, 0.2, -1)); knopf('L', 0, 'squeeze'); V.log.push('fällt'); } return;
+  }
+  if (g.kl[me] || !g.da(me)) { stick('L', 0, 0); return bild(); } const p = g.plan(me, f.clone(), f.y), z = p.k < 0 ? v3(f.x, 0, -9) : v3(zx(p.k), 0, zz(p.k)), d = z.clone().sub(f).setY(0); if (d.length() > 0.15) { const y = Math.abs(d.x) > Math.abs(d.z) ? (d.x > 0 ? -Math.PI / 2 : Math.PI / 2) : d.z > 0 ? Math.PI : 0; blick(y, 0); } await bild(); gehe(z.x, z.z);
+  if (p.steig && (p.k < 0 ? f.z < -1.6 : Math.max(Math.abs(d.x), Math.abs(d.z)) < 1.3)) { stick('L', 0, 0); const y = rig.yaw, r = v3(-Math.sin(y), 0, -Math.cos(y)), q = K.clone().setY(f.y + H).addScaledVector(r, 0.4); hand('R', q, r); await V.warte(0.12); knopf('R', 1, 'squeeze'); await V.warte(0.06); await zug('R', q, q.clone().add(v3(0, -0.4, 0)), 0.2, r); knopf('R', 0, 'squeeze'); V.log.push('klettert'); await V.warte(0.5); } else hand('R', K.clone().add(v3(0.25, -0.4, -0.3)), v3(0, 0, -1));
+}

@@ -1,0 +1,71 @@
+// Gruft mit neun Lebenskerzen: Der Sensenmann mäht und pustet sie aus, die drei zünden sie immer wieder an und halten die Hand davor.
+import { THREE, v3, clamp, rand, rig, net, leute, fx, play, make, mood, lamp } from '../spiel.js';
+import { Fuenf, Flammen, Strom, umgeh, abstand, zahl, TAU } from './_mgd5.js';
+import { room, plane } from '../../kern/kulisse.js';
+import { Batch, point } from '../../kern/modelle.js';
+
+const DOCHT = 1.31, LEUCHTER = [[-4.4, -3.6], [0, -4.4], [4.4, -3.6], [-5, 0], [5, 0], [-3.6, 3.6], [3.6, 3.6], [-1.9, -0.4], [1.9, -0.4]], SCHALE = [0, 4.9], HAUCH = 4.2, WEIT = 3.4;
+export class Kerzenwaechter extends Fuenf {
+  static titel = 'Kerzenwächter'; static form = 'drei'; static art = 'Gruft'; static zeit = 90; static musik = 'spuk'; static guertel = false; static einheit = ''; static paket = ['mgd5', 'mgd1']; tempo = 3.2; soloTempo = 2.1; wieder = 3.4;
+  static text = {
+    ziel: 'Neun Lebenskerzen stehen in der Gruft. Bringt alle neun gleichzeitig zum Brennen.', links: 'Halt die linke Hand dicht vor eine Flamme, dann kann der Sensenmann sie nicht auspusten.', rechts: 'Halt deine Kerze an einen Docht, bis er brennt. Ist deine aus, hol dir Feuer an einer anderen oder an der Schale.',
+    koerper: 'Lauf mit dem linken Stick und bleib aus der Reichweite der Sense.', punkte: 'Brennen alle neun, gewinnt ihr sofort. Am Ende reichen sechs. Ihr habt acht Leben.', tipp: 'Er kann nicht überall sein. Einer lenkt ihn ab, zwei zünden an.' };
+  static tasten = [['L', 'stick', 'Laufen'], ['R', 'hand', 'Kerze an den Docht halten'], ['L', 'hand', 'Flamme abschirmen']];
+  static textSolo = {
+    ziel: 'Du bist der Sensenmann. Lösch die Lebenskerzen, bevor alle neun brennen.', links: 'Halt den Trigger, hol Luft und lass los: Du pustest dorthin, wohin du schaust.', rechts: 'Schwing die Sense mit Kraft durch Flammen und Leute.',
+    koerper: 'Lauf mit dem linken Stick. Du bist langsamer als sie, aber dein Arm reicht weit.', punkte: 'Du gewinnst, wenn alle Kerzen aus sind, nach acht Toten oder wenn am Ende höchstens fünf brennen.', tipp: 'Dein Atem löscht auch die Kerzen in ihren Händen. Gegen eine Hand vor der Flamme hilft nur die Sense.' };
+  static tastenSolo = [['L', 'stick', 'Laufen'], ['R', 'hand', 'Sense schwingen'], ['L', 'trigger', 'Halten und loslassen: pusten']];
+  static film = { ab: 8, k: [[5.1, 2.6, 0.2, 0.7, 0.9, -7, 62], [-5.6, 2, -1.4, 1, 1.1, -6, 58]] };
+
+  build() {
+    const g = this.root, s = this.solo; this.rund = true; this.teams[0].forEach((i, k) => this._st(i, v3((k - 1) * 1.7, 0, 6), 0)); this._st(s, v3(0, 0, -6), Math.PI); this.gross(s, 1.2);
+    mood({ sun: [0.2, 0.9, 0.3], shade: 0.3, light: 0.62, fog: [0.05, 9, 26, 1] }); g.add(room(15, 5.4, 15.5, { floor: 'pflaster', wall: 'ziegel', ceil: 'ziegel', tile: 3, floorTex: { tone: 0.34 }, wallTex: { tone: 0.32 }, ceilTex: { tone: 0.2 }, base: false }));
+    const b = new Batch(40); for (const [x, z] of LEUCHTER) b.put('mgd5_leuchter', x, 0, z, x, 1); for (const x of [-7, -3.4, 3.4, 7]) for (const z of [-7.2, 7.2]) { b.put('mgd1_pfeiler', x, 0, z, 0, 1); } for (const [id, x, z, r, k] of [['sarg_offen', -6.4, -5.2, 0.3, 1], ['sarg', 6.5, -5.4, -0.2, 1], ['sarg', -6.7, 3, 1.5, 1], ['sargdeckel', -5.6, -6.3, 0.9, 1], ['schaedelhaufen', 6.6, 2.4, 0.5, 1], ['schaedelhaufen', -6.8, 5.8, 1.4, 0.8], ['grab1', 6.7, 5.6, -1.2, 1], ['statue', -2.4, -7, 0, 0.8], ['statue', 2.4, -7, 0, 0.8], ['kerzen', 6.4, -1.8, 0, 1], ['kerzen', -6.6, -2, 1, 1], ['leichensack', 4.8, 6.6, 1.2, 1], ['lache1', -3, 1.8, 0, 0.8], ['lache0', 2.8, -2.4, 1, 0.7], ['schleif', 0.4, 2.2, 0.6, 0.9], ['knochen', 3.4, 1, 1, 1], ['knochen', -2.2, -3, 2, 1], ['ratte_klein', 6.1, 4.2, 1, 1.2], ['ratte_klein', -5.9, 1.4, 2, 1.2], ['kronleuchter', 0, 0, 0, 1]]) b.put(id, x, id === 'kronleuchter' ? 4.4 : 0, z, r, k); b.put('mgd1_hackklotz', SCHALE[0], 0, SCHALE[1], 0, 1); g.add(b.build());
+    void plane; this.waende = [...LEUCHTER.map(([x, z]) => ({ x, z, r: 0.14 })), { x: SCHALE[0], z: SCHALE[1], r: 0.36 }]; this.fl_ = new Flammen(g, 9 + 3 + 3); this.maske(s, make('mgd5_kapuze'), 1.05); this.mt = make('mgd5_kapuze'); this.mt.visible = false;
+    this.tafel(this.mich === s ? 0 : -4.6, 3.7, this.mich === s ? 7.2 : -7, 1.7); this.atem = new Strom(this, 'atem', s, [0], 8); this.schatten = { r: 9, at: [0, 0, 0] };
+    this.on('an', d => { if (this.an[d.k]) return; this.an[d.k] = true; play('feuerzeug', { at: this._ort(d.k), vol: 0.8 }); fx.glanz(this._ort(d.k), 0.2, 4, 0.08); if (this.chef && this.an.every(x => x)) this.sieg(0); }); this.on('aus', d => { for (const k of d.k) { if (!this.an[k]) continue; this.an[k] = false; const p = this._ort(k); for (let e = 0; e < 5; e++) fx.smoke(p, v3(rand(-0.1, 0.1), 0.5, rand(-0.1, 0.1)), 0.06, 1.3); play('dampf', { at: p, vol: 0.4, rate: 1.7 }); } if (this.chef && this.t > 6 && !this.an.some(x => x)) this.sieg(1); });
+    this.on('hand_', d => { this.br[d.i] = d.a; const p = this._kerze(d.i); if (d.a) play('feuerzeug', { at: p, vol: 0.5, rate: 1.2 }); else fx.smoke(p, v3(0, 0.4, 0), 0.05, 1); }); this.on('hauch', d => { const p = v3(...d.p), r = v3(...d.d); play('pust', { at: p, vol: 1, rate: 0.7 }); for (let k = 0; k < 16; k++) fx.smoke(p.clone().addScaledVector(r, 0.3), r.clone().multiplyScalar(rand(4, 8)).add(v3(rand(-0.8, 0.8), rand(-0.6, 0.6), rand(-0.8, 0.8))), 0.12, 0.6); if (this.running) for (const j of this.wache) if (net.runs(j) && this.br[j] && this._imHauch(this._kerze(j), p, r) && leute.handAt(j, 'L').distanceTo(this._kerze(j)) > 0.26) this.send('hand_', { i: j, a: false }); });
+  }
+  werkzeug() { for (const i of this.dreier) this.hand(i, 'R', 'mgd5_handkerze', 'griff'); this.hand(this.solo, this.main(this.solo), 'mgd5_sense', 'griff'); }
+  neu() { super.neu(); this.vorrat(8); this.an = LEUCHTER.map((_, k) => k % 2 === 0); this.br = {}; for (const i of this.dreier) this.br[i] = true; this.zu = {}; this.c = {}; this.B = { t: 1, z: null }; this.atem.setz([0]); }
+  entscheid() { return this.an.filter(x => x).length >= 6 ? 0 : 1; }
+  zeigTeam(t) { return t ? `${this.vor0 - this.vor} von ${this.vor0}` : `${this.an?.filter(x => x).length ?? 0} von 9`; }
+  soloGrenze(n) { this._waende(n, 0.3); this._raum(n); } halt(i, p) { this._raum(p); } _raum(p) { p.x = clamp(p.x, -6.2, 6.2); p.z = clamp(p.z, -6.4, 6.4); }
+  _ort(k) { return v3(LEUCHTER[k][0], DOCHT, LEUCHTER[k][1]); }
+  _kerze(i) { if (i === this.mich && rig.R.item) return rig.R.item.localToWorld(point('mgd5_handkerze', 'docht').clone()); return leute.handAt(i, 'R').add(v3(0, 0.17, 0)); }
+  _imHauch(p, o, r) { const d = p.clone().sub(o), l = d.length(); return l < WEIT && d.divideScalar(l).dot(r) > 0.88; }
+  heim(i) { this.br[i] || this.send('hand_', { i, a: true }); return { p: this.st[i].position.clone(), yaw: 0 }; }
+  /** Löschen, was im Atem steht. Eine Hand dicht davor schirmt ab. */
+  _puste(p, r) { this.cd.hauch = this.t + HAUCH; this.send('hauch', { p: zahl(p), d: zahl(r) }); const k = LEUCHTER.map((_, k) => k).filter(k => this.an[k] && this._imHauch(this._ort(k), p, r) && !this.wache.some(j => ['L', 'R'].some(s => leute.handAt(j, s).distanceTo(this._ort(k).setY(DOCHT + 0.04)) < 0.3))); if (k.length) this.send('aus', { k }); }
+  immer(dt) {
+    super.immer(dt); if (!this.an) return; const E = []; LEUCHTER.forEach((_, k) => { const p = this._ort(k); this.fl_.set(k, p.clone().setY(DOCHT + 0.03), this.an[k] ? 0.036 : 0); if (this.an[k]) E.push(p); }); this.dreier.forEach((j, k) => { const a = this.da(j) && this.br[j], p = this._kerze(j); this.fl_.set(9 + k, p.clone().add(v3(0, 0.02, 0)), a ? 0.024 : 0); }); for (let k = 0; k < 3; k++) this.fl_.set(12 + k, v3(SCHALE[0] + (k - 1) * 0.13, 0.86, SCHALE[1] + (k % 2) * 0.08), 0.09 + 0.02 * k);
+    const o = rig.head; E.sort((a, b) => a.distanceTo(o) - b.distanceTo(o)); for (let k = 0; k < 3; k++) lamp(k, E[k] ? E[k].clone().setY(1.6) : null, 5.5, 1.1); lamp(3, v3(SCHALE[0], 1.3, SCHALE[1]), 5, 1); if (this.running && this.atem.v[0] > 0.2 && Math.random() < 0.3) fx.smoke(leute.head(this.solo).add(v3(rand(-0.6, 0.6), rand(-0.3, 0.3), rand(-0.6, 0.6))), v3(0, 0, 0), 0.05, 0.5);
+  }
+  ich(i, dt) {
+    if (i === this.solo) return this._tod_(dt); if (!this.da(i)) return; const p = this._kerze(i), nah = rig.xr ? 0.17 : 0.55; let k = -1; if (this.br[i]) { k = LEUCHTER.findIndex((_, k) => !this.an[k] && this._ort(k).distanceTo(p) < nah); } else if (p.distanceTo(v3(SCHALE[0], 0.95, SCHALE[1])) < nah * 1.9 || LEUCHTER.some((_, k) => this.an[k] && this._ort(k).distanceTo(p) < nah)) k = 99;
+    this.lz = k >= 0 ? (this.lz ?? 0) + dt : 0; if (k >= 0) rig.R.buzz(0.2, 25); if (this.lz > 0.5) { this.lz = 0; rig.R.buzz(0.8, 80); this.send(k === 99 ? 'hand_' : 'an', k === 99 ? { i, a: true } : { k }); } if (!this.br[i]) this.meld('Deine Kerze ist aus', 6);
+  }
+  /** Eigene Sense: Die Klinge selbst trifft */
+  _tod_(dt) {
+    const R = this.H, L = this.N, it = R.item; if (L.held) { this.atem.v[0] = Math.min(1, this.atem.v[0] + dt * 2); if ((this.cd.hauch ?? 0) > this.t) this.atem.v[0] = 0; } if (L.up) { if (this.atem.v[0] > 0.7) { this._puste(rig.head.add(v3(0, -0.08, 0)), this.blickR(this.solo)); L.buzz(0.7, 250); } else this.meld('Erst Luft holen', 2.5); this.atem.v[0] = 0; } if (!it) return;
+    const a = it.localToWorld(point('mgd5_sense', 'mitte').clone()), c = it.localToWorld(point('mgd5_sense', 'spitze').clone()), v = R.vel.length(); if (this.hieb(R, 1.8)) play('wurf', { at: R.pos, vol: 0.7, rate: 0.6 }); if (v < 1.3 && !(!rig.xr && R.held)) return; const k = LEUCHTER.map((_, k) => k).filter(k => this.an[k] && Fuenf.strecke(this._ort(k), a, c) < 0.3); if (k.length && this.bereit('k' + k[0], 0.3)) { this.send('aus', { k }); R.buzz(0.6, 80); play('metall', { at: c, vol: 0.5 }); }
+    if (v > 1.9 || !rig.xr) for (const j of this.wache) { const h = leute.head(j); if (abstand(a, c, h, h.clone().setY(h.y - 0.9)) < 0.27 && this.bereit('t' + j, 1)) { this.tod(j, 'fetzen', h.setY(h.y - 0.4)); R.buzz(1, 220); play('hacken', { at: h, vol: 1 }); } }
+  }
+  // --- Bots ---
+  bot(i, dt, b) { if (i === this.solo) this._botTod(i, dt, b); else this._botLicht(i, dt, b); }
+  plan(i, o) { const c = this.c[i] ??= {}, g = this.ort(this.solo); if (!this.br[i]) return { z: v3(SCHALE[0] + 0.62, 0, SCHALE[1] - 0.25), p: v3(SCHALE[0], 0.8, SCHALE[1]), selbst: true }; const L = LEUCHTER.map((q, k) => ({ k, p: v3(q[0], 0, q[1]) })).filter(q => !this.an[q.k] && !this.dreier.some(j => j !== i && this.c[j]?.k === q.k && this.da(j))).map(q => ({ ...q, w: q.p.distanceTo(o) + (q.p.distanceTo(g) < 2.6 ? 7 : 0) - (c.k === q.k ? 1 : 0) })).sort((a, b) => a.w - b.w); c.k = L[0]?.k; if (!L[0]) return { z: v3(o.x, 0, 5) }; const d = o.clone().sub(L[0].p).setY(0).normalize(); return { z: L[0].p.clone().addScaledVector(d, 0.55), p: this._ort(L[0].k), k: L[0].k }; }
+  _botLicht(i, dt, b) {
+    if (!this.da(i)) return; const o = b.pos, c = this.c[i] ??= {}, g = this.ort(this.solo), dg = g.distanceTo(o); if ((c.t = (c.t ?? 0) - dt) < 0 || !c.p) { c.t = 0.25; c.p = this.plan(i, o); c.angst = dg < 1.6 + this.skill * 0.9 && Math.random() < 0.55 + this.skill * 0.35; } let z = c.p.z; if (c.angst) { const d = o.clone().sub(g).setY(0).normalize(), q = v3(-d.z, 0, d.x).multiplyScalar(i % 2 ? 1 : -1); z = o.clone().addScaledVector(d, 1.6).addScaledVector(q, 1.1); this._raum(z); }
+    this._bgeh(i, dt, b, umgeh(o, z, this.waende, 0.3), 3.05); const da = !c.angst && c.p.p && Math.hypot(c.p.p.x - o.x, c.p.p.z - o.z) < 0.85; if (da) { this._schau(b, c.p.p, dt); b.R = { p: c.p.p.clone().add(v3(0, -0.15, 0)), d: this.richt(b, 0, 0, -1), pose: 'griff' }; c.z = (c.z ?? 0) + dt; if (c.z > 0.85) { c.z = 0; c.p.selbst ? this.send('hand_', { i, a: true }) : this.send('an', { k: c.p.k }); c.p = null; } } else { c.z = 0; this.arm(b, 'R', 0.22, 1.2, -0.4); }
+    const w = this.atem.v[0] > 0.3 && this.br[i]; b.L = w || da ? { p: (w && !da ? this._kerze(i) : c.p?.p?.clone() ?? this._kerze(i)).add(v3(0, 0.05, 0)).addScaledVector(g.clone().sub(o).setY(0).normalize(), 0.12), d: v3(0, 1, 0), pose: 'flach' } : null;
+  }
+  _botTod(i, dt, b) {
+    const B = this.B, o = b.pos, k = 1.2; if ((B.t -= dt) < 0) { B.t = 0.6; const L = LEUCHTER.map((_, k) => ({ k, p: this._ort(k).setY(0) })).filter(q => this.an[q.k]).map(q => ({ ...q, w: q.p.distanceTo(o) })), J = this.wache.map(j => ({ j, p: this.ort(j), w: this.ort(j).distanceTo(o) + 1.2 })); B.z = [...L, ...J].sort((a, c) => a.w - c.w)[0]; }
+    const p = B.z ? (B.z.j !== undefined ? this.ort(B.z.j) : B.z.p) : v3(), d = p.distanceTo(o), hieb = this.t - (B.h ?? -9); if (hieb > 0.75) this._bgeh(i, dt, b, d > 1.25 ? umgeh(o, p, this.waende, 0.36) : o, 1.95); this._schau(b, p, dt, 6);
+    if (d < 1.55 && hieb > 1.75 - this.skill * 0.7) { B.h = this.t; B.tat = false; play('wurf', { at: o.clone().setY(1.6), vol: 0.8, rate: 0.6 }); } if (hieb > 0.42 && !B.tat) { B.tat = true; const r = v3(-Math.sin(b.yaw), 0, -Math.cos(b.yaw)), vor = (q, w) => { const e = q.clone().sub(o).setY(0), l = e.length(); return l < w && (l < 0.3 || e.divideScalar(l).dot(r) > 0.5); }; const L = LEUCHTER.map((_, k) => k).filter(k => this.an[k] && vor(this._ort(k), 1.95)).slice(0, 2); if (L.length) this.send('aus', { k: L }); for (const j of this.wache) if (vor(this.ort(j), 1.55) && Math.random() < 0.75) { this.tod(j, 'fetzen'); play('hacken', { at: this.ort(j).setY(1.2), vol: 1 }); } }
+    const V = this.atem.v, ziele = LEUCHTER.filter((_, k) => this.an[k] && this._imHauch(this._ort(k), leute.head(i), this.blickR(i))).length; if (V[0] > 0) { V[0] += dt * 1.6; if (V[0] >= 1) { V[0] = 0; this._puste(leute.head(i).add(v3(0, -0.1, 0)), this.blickR(i)); } } else if ((this.cd.hauch ?? 0) < this.t && hieb > 0.9 && ziele && Math.random() < 0.03 * (0.5 + this.skill)) V[0] = 0.02;
+    const u = clamp(hieb / 0.6), w = hieb < 0.7 ? 1.25 - 2.4 * u * u * (3 - 2 * u) : 0.55; b.R = { p: this.lok(b, Math.sin(w) * 0.42, 1.18 + 0.12 * Math.abs(w), -Math.cos(w) * 0.42, k), d: this.richt(b, Math.sin(w), -0.12, -Math.cos(w)), pose: 'griff' }; b.L = { p: this.lok(b, Math.sin(w) * 0.42 - 0.18, 1.1, -Math.cos(w) * 0.2 - 0.1, k), d: this.richt(b, 0, 0, -1), pose: 'griff' }; b.H = { pitch: -0.12, z: -0.05 };
+  }
+  ende() { this._normal(this.entscheid() === 1); }
+}
+void THREE; void TAU;

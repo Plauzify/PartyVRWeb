@@ -1,0 +1,6 @@
+// Anschieben, hineingreifen, mit der Kurve lehnen, hinten bremsen
+export default async function (g, h) {
+  const { v3, bild, hand, knopf, me, jetzt, w } = h, t = g.team(me), k = g.teams[t].indexOf(me), o = g.sitz[me], s = g.F[t].s, W = (x, y, z) => o.localToWorld(v3(x, y, z)), d = v3(0, 0.05, -1).applyQuaternion(o.getWorldQuaternion(new o.quaternion.constructor())); void w; this.v = +s.v.toFixed(1);
+  if (g.drin[me] === undefined) { const G = k ? [[-0.22, 0.86, -0.53], [0.22, 0.86, -0.53]] : [[0.5, 0.56, -0.35], [0.5, 0.56, 0.05]]; if (s.s > 9) { knopf('L', 0, 'squeeze'); knopf('R', 0, 'squeeze'); await bild(); await bild(); await bild(); knopf('L', 1, 'squeeze'); knopf('R', 1, 'squeeze'); await bild(); return bild(); } knopf('L', 1, 'squeeze'); knopf('R', 1, 'squeeze'); const u = (jetzt() * 1.8) % 1, z = u < 0.5 ? 0.15 - u * 0.7 : -0.2 + (u - 0.5) * 0.7; hand('L', W(G[0][0], G[0][1], G[0][2] + z), d); hand('R', W(G[1][0], G[1][1], G[1][2] + z), d); return bild(); }
+  const soll = Math.max(-1, Math.min(1, g._soll(t, s.s + 1.5, s.v) + s.u * 0.6)); xr.position.x = soll * 0.22; let m = 0; for (let q = 3; q < 14; q += 2) m = Math.max(m, Math.abs(g._soll(t, s.s + q, s.v))); const br = k && m > 1.2 ? 0.2 : 0; knopf('L', 1, 'squeeze'); knopf('R', 1, 'squeeze'); hand('L', W(-0.25, 1.0, -0.42), d); hand('R', W(0.25, 1.0, -0.42 + br), d); return bild();
+}

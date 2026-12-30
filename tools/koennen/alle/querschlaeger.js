@@ -1,0 +1,4 @@
+// Bahnen suchen, die über eine Wand auf einen Gegner führen, dann schießen
+export default async function (g, h) {
+  const { v3, hand, knopf, bild, me, w, V, P, rig } = h; if (!g.alive[me]) return bild(); const a = w(0.2, 1.4, -0.4); if (g.mag <= 0) { hand('R', a, v3(0, -1, -0.05)); return V.warte(0.6); } let best = null; for (let k = 0; k < 160; k++) { const y = rig.yaw + (Math.random() - 0.5) * 4.6, d = v3(-Math.sin(y), Math.random() * 0.4 - 0.25, -Math.cos(y)).normalize(), B = g._bahn(a.clone().addScaledVector(d, 0.2), d); for (let q = 1; q < B.length - 1; q++) { if (g.constructor.strecke(rig.head, B[q], B[q + 1]) < 0.5) break; for (const j of g.gegner(me)) { const s = g.constructor.strecke(P.leute.head(j).add(v3(0, -0.3, 0)), B[q], B[q + 1]) + q * 0.05; if (!best || s < best.s) best = { s, d }; } } } if (!best) return bild(); hand('R', a, best.d); await V.warte(0.12); knopf('R', 1); await bild(); await bild(); knopf('R', 0); await V.warte(0.25);
+}

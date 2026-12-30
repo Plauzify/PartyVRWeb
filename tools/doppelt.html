@@ -1,0 +1,17 @@
+<!doctype html><meta charset="utf-8"><title>laedt</title>
+<style>body{margin:0;background:#222;overflow:hidden;display:flex}iframe{border:0;width:50vw;height:100vh}</style>
+<iframe id="a"></iframe><iframe id="b"></iframe>
+<script type="module">
+// Zwei Brillen in einem Fenster, verbunden ohne Internet: A ist Gastgeber, B ist Gast. Nachrichten brauchen 45 bis 75 ms, die Reihenfolge bleibt.
+const A = document.getElementById('a'), B = document.getElementById('b'), da = f => new Promise(r => { const t = setInterval(() => { if (f.contentWindow?.document?.title === 'fertig') { clearInterval(t); r(f.contentWindow); } }, 60); });
+A.src = B.src = '../index.html?probe'; const [a, b] = await Promise.all([da(A), da(B)]);
+const leitung = (ziel, rein) => { let letzte = 0; return d => { const c = d instanceof Object && d.byteLength === undefined ? ziel.JSON.parse(JSON.stringify(d)) : ziel.structuredClone(d), t = Math.max(letzte, performance.now() + 45 + Math.random() * 30); letzte = t; window.pakete = (window.pakete ?? 0) + 1; if (c.k) window.nachrichten = (window.nachrichten ?? 0) + 1; setTimeout(() => rein(c), t - performance.now()); }; };
+/** wo: Platz des Gastes, n: Zahl der Plätze, teams: Zahl der Teams im Teammodus */
+window.verbinde = (wo, n, teams = 0) => {
+  const p = i => ({ owner: i === 0 ? 'A' : i === wo ? 'B' : 'bot', name: i === 0 ? 'Anton' : i === wo ? 'Berta' : '', who: i, bot: i !== 0 && i !== wo, team: teams ? i >> 1 : -1 }), S = Array.from({ length: n }, (_, i) => p(i)), G = [[a, 'A'], [b, 'B']];
+  for (const [w, me] of G) { const N = w.G.net; N.close(); N._puls = () => {}; N.active = true; N.isHost = me === 'A'; N.me = me; N.slots = w.JSON.parse(JSON.stringify(S)); N.rules.teams = teams; N.rules.bots = 3; N.offset = me === 'A' ? 0 : a.performance.now() - b.performance.now(); w.G.leute.sync(); }
+  const NA = a.G.net, NB = b.G.net, zuB = leitung(b, d => d.k ? d.k === 'm' && NB._deliver(d) : NB._poseIn(null, d)), zuA = leitung(a, d => d.k ? d.k === 'm' && NA._relay({ ...d, from: wo }) : NA._poseIn('B', d));
+  NA.links.set('B', { c: { open: true, send: zuB, close() {} }, last: Infinity }); NB.up = { open: true, send: zuA };
+};
+window.a = a; window.b = b; document.title = 'fertig';
+</script>

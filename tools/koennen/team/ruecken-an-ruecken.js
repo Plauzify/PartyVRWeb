@@ -1,0 +1,7 @@
+// Richtiges Werkzeug vom Partner holen, beim Sprung zuschlagen, sonst über die Schulter anbieten
+export default async function (g, h) {
+  const { v3, hand, knopf, bild, zug, me } = h, t = g.team(me), k = g.teams[t].indexOf(me), j = g.partner(me), w = (x, y, z) => g.w(me, x, y, z), vor = w(0, 0, -1).sub(w(0, 0, 0)), W = ['beil', 'fackel'], O = g.plan.filter(q => q.t === t && !g.hin.has(q.id) && q.T > g.t && q.T - g.t < 3).sort((a, b) => a.T - b.T), m = O.find(q => q.k === k), s = O.find(q => q.k !== k);
+  if (m && !(s && s.T < m.T - 0.6 && g.womit(me, W[s.art]))) { const x = g.womit(me, W[m.art]); if (!x) { const sv = g.womit(j, W[m.art]), f = !g.tr[me].L ? 'L' : 'R'; if (sv && !g.tr[me][f]) { hand(f, P(g, h, j, sv), vor.clone().multiplyScalar(-1)); knopf(f, 0, 'squeeze'); await bild(); await bild(); knopf(f, 1, 'squeeze'); await bild(); } return bild(); } const o = g._ort(m); if (o && o.u < 0.42) { const a = w(x === 'L' ? -0.2 : 0.2, 1.7, 0), d = o.p.clone().sub(a).normalize(); await zug(x, a, a.clone().addScaledVector(d, 0.45), 0.1, d); await zug(x, a.clone().addScaledVector(d, 0.45), a.clone().addScaledVector(d, 0.65), 0.08, d); } else hand(x, w(x === 'L' ? -0.2 : 0.2, 1.6, -0.1), v3(0, 0.6, 0).add(vor).normalize()); return bild(); }
+  if (s) { const x = g.womit(me, W[s.art]); if (x) hand(x, w(x === 'L' ? -0.24 : 0.24, 1.58, 0.06), v3(0, 0.45, 0).addScaledVector(vor, -1).normalize()); } await bild();
+}
+const P = (g, h, j, s) => h.P.leute.handAt(j, s);

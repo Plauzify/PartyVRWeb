@@ -5,7 +5,8 @@ import { W, tick, v3, damp, wrap, rand } from '../kern/welt.js';
 import { rig } from '../kern/rig.js';
 import { net } from '../netz/netz.js';
 import { voice } from '../netz/stimme.js';
-import { belt, cigModel, jointModel, inFinger, lighterModel, breath } from '../kern/guertel.js';
+import { belt, cigModel, jointModel, inFinger, lighterModel, breath, entpacke } from '../kern/guertel.js';
+import { trip } from '../kern/trip.js';
 import { fx } from '../kern/effekte.js';
 import { Label } from '../kern/text.js';
 import { Figur, GEST, WHO } from './figur.js';
@@ -19,15 +20,17 @@ class Leute {
   /** Figuren an die Plätze anpassen. Unveränderte bleiben stehen. */
   sync() {
     net.slots.forEach((s, i) => {
-      if (this.f[i]?.who === s.who) { this.f[i].tag.set(nameOf(i)); return; } this.f[i]?.removeFromParent(); const f = new Figur(s.who); f.tag = new Label(nameOf(i), { size: 0.13, bill: true }); f.tag.position.y = 2.12; f.add(f.tag); this.f[i] = f; this.root.add(f);
+      if (this.f[i]?.who === s.who) return; this.f[i]?.removeFromParent(); const f = new Figur(s.who); f.tag = new Label(nameOf(i), { size: 0.13, bill: true }); f.tag.position.y = 2.12; f.add(f.tag); this.f[i] = f; this.root.add(f);
       this.body[i] ??= { pos: v3(), yaw: 0, gest: 'ruhe', fn: null, sit: false, t: rand(0, 20) };
     });
-    while (this.f.length > net.slots.length) { this.f.pop().removeFromParent(); this.body.length = this.f.length; }
+    while (this.f.length > net.slots.length) { this.f.pop().removeFromParent(); this.body.length = this.f.length; } this.teams(net.rules.teams ? net.teams() : null);
   }
   /** Platz auf ein bewegtes Ding setzen: Haltungen gelten dann in dessen Raum */
   anchor(i, obj) { this.anchors[i] = obj; const f = this.f[i]; if (f) { (obj ?? this.root).add(f); f.snap = true; } if (this.body[i]) { this.body[i].pos.set(0, 0, 0); this.body[i].yaw = 0; } }
   /** Bot hinstellen (tut nur beim Gastgeber etwas) */
   put(i, pos, yaw = 0, o = {}) { const b = this.body[i]; if (!b) return; b.pos.copy(pos); b.yaw = yaw; b.sit = o.sit ?? false; b.gest = o.gest ?? 'ruhe'; b.fn = o.fn ?? null; b.L = b.R = b.H = null; b.speed = 13; if (this.f[i]) this.f[i].snap = true; }
+  /** Namensschilder nach Teams: mein Partner hell, Gegner dunkel mit weißem Rand. null hebt es auf. */
+  teams(T, form = 'team') { const me = net.mySlot(), mein = T?.findIndex(t => t.includes(me)); net.slots.forEach((_, i) => { const f = this.f[i]; if (!f?.tag) return; const t = T ? T.findIndex(x => x.includes(i)) : -1, eigen = t === mein, l = f.tag; const neu = t < 0 || eigen ? [0.95, 0.04] : [0.05, 0.96]; if (l.o.tone !== neu[0]) { l.o.tone = neu[0]; l.o.edge = neu[1]; l.text = null; } l.set(nameOf(i) + (t < 0 || i === me ? '' : eigen ? '\nmit dir' : form === 'team' && T.length > 2 ? '\n' + ['Krähen', 'Ratten', 'Wölfe', 'Spinnen'][t] : '\ngegen dich')); }); }
   gest(i, g) { if (this.body[i]) this.body[i].gest = g; }
   all(g) { for (const b of this.body) b.gest = g; }
   /** Kopf und Hände in Weltkoordinaten, egal wer den Platz steuert */
@@ -52,7 +55,7 @@ class Leute {
   _goal(f, b, dt) {
     const e = 1 - Math.exp(-(b.speed ?? 13) * dt), H = b.H, s = b.soft ??= { H: { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0 }, L: { p: f.hand.L.p.clone(), q: f.hand.L.q.clone() }, R: { p: f.hand.R.p.clone(), q: f.hand.R.q.clone() } };
     for (const k in s.H) s.H[k] += ((H?.[k] ?? 0) - s.H[k]) * e; f.head.p.x += s.H.x; f.head.p.y += s.H.y; f.head.p.z += s.H.z; if (H) f.head.q.setFromEuler(new THREE.Euler(s.H.pitch, s.H.yaw, s.H.roll, 'YXZ'));
-    if (b.L || b.R) { const c = Math.cos(b.yaw), n = Math.sin(b.yaw); for (const k of ['L', 'R']) { const g = b[k], h = f.hand[k], t = s[k]; if (g) { const x = g.p.x - b.pos.x, y = g.p.y - b.pos.y, z = g.p.z - b.pos.z; P.set(x * c - z * n, y, x * n + z * c); t.p.lerp(P, e); if (g.d) { P.set(g.d.x * c - g.d.z * n, g.d.y, g.d.x * n + g.d.z * c); R.lookAt(ORIGIN, P, g.up ?? UP); Q.setFromRotationMatrix(R); if (g.roll) Q.multiply(ROLL.setFromAxisAngle(FWD, g.roll)); t.q.slerp(Q, e); } if (g.pose) h.pose = g.pose; } else { t.p.lerp(h.p, e); t.q.slerp(h.q, e); } } } else { s.L.p.lerp(f.hand.L.p, e); s.L.q.slerp(f.hand.L.q, e); s.R.p.lerp(f.hand.R.p, e); s.R.q.slerp(f.hand.R.q, e); }
+    if (b.L || b.R) { const m = 1 / f.scale.x, c = Math.cos(b.yaw), n = Math.sin(b.yaw); for (const k of ['L', 'R']) { const g = b[k], h = f.hand[k], t = s[k]; if (g) { const x = g.p.x - b.pos.x, y = g.p.y - b.pos.y, z = g.p.z - b.pos.z; P.set(x * c - z * n, y, x * n + z * c).multiplyScalar(m); t.p.lerp(P, e); if (g.d) { P.set(g.d.x * c - g.d.z * n, g.d.y, g.d.x * n + g.d.z * c); R.lookAt(ORIGIN, P, g.up ?? UP); Q.setFromRotationMatrix(R); if (g.roll) Q.multiply(ROLL.setFromAxisAngle(FWD, g.roll)); t.q.slerp(Q, e); } if (g.pose) h.pose = g.pose; } else { t.p.lerp(h.p, e); t.q.slerp(h.q, e); } } } else { s.L.p.lerp(f.hand.L.p, e); s.L.q.slerp(f.hand.L.q, e); s.R.p.lerp(f.hand.R.p, e); s.R.q.slerp(f.hand.R.q, e); }
     for (const k of ['L', 'R']) { f.hand[k].p.copy(s[k].p); f.hand[k].q.copy(s[k].q); if (!b[k] && H) f.hand[k].p.y += s.H.y; }
   }
   _sit(f) { f.head.p.y = 1.2 + (f.head.p.y - 1.6); f.hand.L.p.set(-0.2, 0.92, -0.42); f.hand.R.p.set(0.2, 0.92, -0.42); for (const n of ['L', 'R']) { f.hand[n].q.setFromEuler(new THREE.Euler(-0.2, 0, n === 'L' ? 0.2 : -0.2)); f.hand[n].pose = 'griff'; } }
@@ -70,11 +73,11 @@ class Leute {
   }
   /** Rauchzeug und Augen der anderen: Zustand steckt in den Zusatzwerten der Haltung (belt.extra) */
   _smoke(f, dt) {
-    const x = f.extra ?? [0, 1, 0, 0, 0, 1], li = Math.round(x[2] ?? 0), R = f.rauch ??= { L: null, R: null }; 
+    const x = f.extra ?? [0, 1, 0, 0, 0, 1], li = Math.round(x[2] ?? 0), R = f.rauch ??= { L: null, R: null }, wer = this.f.indexOf(f); if (trip.k && wer !== net.mySlot()) trip.koepfe.push(this.head(wer, f.kopfOrt ??= v3())); // im Rausch gehen von den Mitspielern Muster aus
     for (const [n, a, b] of [['L', 0, 1], ['R', 4, 5]]) {
-      const st = Math.round(x[a] ?? 0), rest = x[b] ?? 1, j = st > 3, s = j ? st - 3 : st; let r = R[n];
-      if ((r?.st ?? 0) !== st) { if (r && !(st && (r.st > 3) === j)) { f.hold(n, null); r = R[n] = null; } if (st && !r) { const c = inFinger((j ? jointModel : cigModel)(s, s === 3 ? 0 : rest), -0.075); f.hold(n, c, 'kippe'); r = R[n] = { c, rest, curl: 0 }; } if (r) { r.st = st; r.c.brennt(s >= 2); } }
-      if (r && Math.abs(r.rest - rest) > 0.01) { r.c.setLeft(s === 3 ? 0 : rest); r.rest = rest; } if (r && s >= 2) { r.curl -= dt; if (r.curl <= 0) { r.curl = 0.2; fx.smoke(r.c.ember.getWorldPosition(v3()), v3(0, 0.13, 0), j ? 0.024 : 0.016, 1.8, 0.88, 0.4); } }
+      const st = Math.round(x[a] ?? 0), { rest, asche, zug } = entpacke(x[b] ?? 1), j = st > 3, s = j ? st - 3 : st; let r = R[n];
+      if ((r?.st ?? 0) !== st) { if (r && !(st && (r.st > 3) === j)) { f.hold(n, null); r = R[n] = null; } if (st && !r) { const c = inFinger((j ? jointModel : cigModel)(s, s === 3 ? 0 : rest), n, true); c.glimm.netz = true; f.hold(n, c, 'kippe'); r = R[n] = { c }; } if (r) { r.st = st; r.c.brennt(s >= 2); if (s === 3) r.c.glimm.ende(); } }
+      if (r) { const g = r.c.glimm; r.c.setLeft(s === 3 ? 0 : rest); r.c.zug = zug; if (s >= 2) { if (asche < g.asche - 0.003) g.fall(); else if (asche > g.asche) g.asche += Math.min(asche - g.asche, dt * 0.004); } } // Glut, Faden und fallende Asche macht glimm.js selbst
     }
     if ((f.lit ?? 0) !== li) { const n = li > 2 ? 'L' : 'R'; if (f.fire && (!li || f.fire.n !== n)) { f.hold(f.fire.n, null); f.fire = null; } if (li && !f.fire) { f.fire = lighterModel(); f.fire.n = n; f.fire.position.set(n === 'L' ? 0.006 : -0.006, 0.002, -0.015); f.fire.rotation.set(-0.5, Math.PI, 0); f.hold(n, f.fire); } if (f.fire) f.fire.flame.visible = li % 2 === 0; f.lit = li; }
     const z = Math.round(x[3] ?? 0); f.rot = Math.floor(z / 2) / 20;

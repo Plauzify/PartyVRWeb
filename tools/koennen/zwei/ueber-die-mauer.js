@@ -1,0 +1,8 @@
+// Werfer: nehmen und im Bogen werfen. Fänger: fangen, ablegen, leuchten, ducken.
+export default async function (g, h) {
+  const { v3, bild, hand, knopf, me, V, rig, wurf, kopfHoch, L0, zug } = h, t = g.team(me), X = g.X[t], k = g.k_.find(k => k.hand?.[0] === me), j = g.partner(me);
+  if (g.teams[t][1] !== me) { if (g.k_.some(q => q.hand?.[0] === j) || g.k_.some(q => q.t === t && !q.hand && q.p.z < 0)) return V.warte(0.1); const q = g.k_.find(q => !q.hand && q.p.z > 0.8 && q.p.y > 0.7 && Math.abs(q.p.x - X) < 1.2); if (!q) return bild(); await wurf('R', q.p.clone(), () => v3(X, 3.1, 0), 6.1, 0.42); return V.warte(0.3); }
+  const Z = v3(0, 0, 1), w = g.wp(t), los = () => { knopf('L', 0, 'squeeze'); knopf('R', 0, 'squeeze'); }; kopfHoch(g.beleuchtet(me) ? L0 - 0.65 : L0); if (k) { const s = k.hand[1]; await zug(s, k.p.clone(), v3(w.x, 1.0, w.z), 0.3, Z); await bild(); los(); return V.warte(0.1); }
+  const q = g.k_.find(q => !q.hand && q.p.z < 0.2 && q.p.y > 0.3 && Math.hypot(q.p.x - w.x, q.p.z - w.z) > 0.3); if (q) { if (this.li) { los(); this.li = 0; } if (q.p.distanceTo(rig.head) < 0.95) { hand('R', q.p.clone(), Z); if (q.p.distanceTo(rig.R.palm) < 0.4) knopf('R', 1, 'squeeze'); } else { hand('R', v3(X, 1.45, -1.45), Z); knopf('R', 0, 'squeeze'); } return bild(); }
+  knopf('R', 0, 'squeeze'); if (g.L[t].heiss) { knopf('L', 0, 'squeeze'); this.li = 0; return bild(); } const d = P.leute.head(g.teams[1 - t][1]).sub(g.lp(t)).normalize(), p = g.lp(t).addScaledVector(d, -0.3).add(v3(0, 0.1, 0)); hand('L', this.li ? p : g.L[t].m.localToWorld(v3(0, 0.1, 0.3)), d); await bild(); await bild(); if (!this.li) { knopf('L', 1, 'squeeze'); this.li = 1; } return bild();
+}

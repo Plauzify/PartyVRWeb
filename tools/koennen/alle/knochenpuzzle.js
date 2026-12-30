@@ -1,0 +1,5 @@
+// Passenden Knochen aus dem Haufen nehmen und am Gestell einhängen
+export default async function (g, h) {
+  const { v3, hand, knopf, bild, me, w, zug, V, rig } = h, S = [0, 1, 2, 3, 3, 4, 4], F = g.F[me].voll, a = w(0.2, 1.15, -0.35), Z = v3(-Math.sin(rig.yaw), -0.3, -Math.cos(rig.yaw)); knopf('R', 0); const o = g.K.filter(o => o.z === 'haufen' && S.some((x, k) => x === o.a && F[k] === null)).map(o => [o, g.hier(o, v3())]).sort((x, y) => x[1].distanceTo(a) - y[1].distanceTo(a))[0]; if (!o) return bild();
+  await zug('R', a, o[1], 0.25, Z); await bild(); knopf('R', 1); await bild(); await bild(); await V.warte(0.08); if (!g.zu.R) { this.leer = (this.leer ?? 0) + 1; knopf('R', 0); return; } if (g.zu.R.a === 5) { await zug('R', o[1], o[1].clone().add(v3(0, 0.4, 0)), 0.1, Z); knopf('R', 0); return; } const k = S.findIndex((x, k) => x === g.zu.R.a && g.F[me].voll[k] === null); if (k < 0) { knopf('R', 0); return bild(); } const z = g._griffSitz(me, k, v3()); await zug('R', o[1], a, 0.2, Z); await zug('R', a, z, 0.3, Z); await V.warte(0.08); knopf('R', 0); await V.warte(0.12); this.n = (this.n ?? 0) + 1;
+}

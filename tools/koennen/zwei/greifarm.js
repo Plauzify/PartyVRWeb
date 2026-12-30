@@ -1,0 +1,6 @@
+// Hebel dorthin kippen, wo das Ziel liegt. Als Seilführer senken, zupacken, heben, loslassen.
+export default async function (g, h) {
+  const { v3, bild, hand, knopf, me } = h, t = g.team(me), K = g.K[t], e = K.e, Z = v3(0, -0.6, -e).normalize(), z = g._ziel(t), p = g.kp(t), c = x => Math.max(-1, Math.min(1, x)), an = (s, q, x, y) => hand(s, K.h[q].position.clone().add(v3(x * 0.16 * e, 0.25, y * 0.16 * e)), Z);
+  if (!z) return bild(); const dx = z.x - p.x, dz = z.z - p.z, d = Math.hypot(dx, dz); if (!g.teams[t].indexOf(me)) { const n = ['fahr', 'R']; if (g.halt_?.R?.n !== n[0]) { knopf('R', 0, 'squeeze'); an('R', 0, 0, 0); await bild(); await bild(); knopf('R', 1, 'squeeze'); await bild(); } const hoch = K.Z.s.y > 0.95 || d < 0.5; an('R', 0, hoch ? c(dx * 2.5) * e : 0, hoch ? c(dz * 2.5) * e : 0); return bild(); }
+  if (g.halt_?.R?.n !== 'seil') { knopf('R', 0, 'squeeze'); an('R', 1, 0, 0); await bild(); await bild(); knopf('R', 1, 'squeeze'); await bild(); } const y = K.Z.s.y, soll = z.los ? (d < 0.36 ? 1.35 : 1.8) : d < 0.27 ? z.ab : 1.1; an('R', 1, 0, -c((y - soll) * 3)); an('L', 2, 0, 0); if (!z.los && d < 0.27 && y < z.ab + 0.15) knopf('L', 1, 'squeeze'); if (z.los && d < 0.36 && y < 1.6) knopf('L', 0, 'squeeze'); if (!z.los && (d > 0.3 || y > z.ab + 0.3)) knopf('L', 0, 'squeeze'); return bild();
+}

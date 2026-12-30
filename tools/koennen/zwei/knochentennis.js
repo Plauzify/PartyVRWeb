@@ -1,0 +1,7 @@
+// Zum Ball laufen, Knochen seitlich halten, durchschwingen. Nur schlagen, wenn man dran ist.
+export default async function (g, h) {
+  const { v3, bild, hand, me, rig, gehe, stick, zug, V } = h, k = g.ball, t = g.team(me), s = t ? -1 : 1, vor = v3(0, 0, -s), re = v3(s, 0, 0), sag = m => { if (!V.log.length) V.log.push(''); V.log[0] += ` ${g.t.toFixed(1)}:${m}`; }; const dran = g.darf(me) || (k.frei && g.seite !== t && g._dran(me) && k.an && !g.pause); if (!this.alt) { this.alt = 1; g.on('hieb', d => { if (d.i === me) sag(`hieb ${d.s} drall ${d.sp} ${d.art}`); }); g.on('punkt', d => sag(`${d.w} für ${d.t}`)); }
+  if (!dran || !k.an) { const o = g.st[me].position; gehe(o.x, o.z); hand('R', rig.head.add(v3(0.25 * s, -0.4, -0.3 * s)), re.clone().add(vor)); return bild(); }
+  const L = k.frei ? g._vor() : { p: k.p.clone(), t: 0 }; gehe(L.p.x - 0.62 * s, L.p.z + 0.35 * s); hand('R', rig.head.add(v3(0.28 * s, -0.35, 0.05 * s)), re); const n = k.p.clone().sub(rig.feet).setY(0).length();
+  if (!g.darf(me) || n > 1.35 || k.p.y > 1.9 || k.p.y < 0.35 || (k.frei && !(g.aufn && k.v.y < 1.6) && k.p.y < 1.6)) return bild(); stick('L', 0, 0); this.n = (this.n ?? 0) + 1; const T = 0.13, z = k.p.clone().addScaledVector(k.frei ? k.v : v3(), T * 0.7), m = z.clone().addScaledVector(re, -0.45), auf = v3(0, this.n % 3 === 0 ? 0.32 : 0.06, 0); await zug('R', m.clone().addScaledVector(vor, -0.35).sub(auf), m.clone().addScaledVector(vor, 0.3).add(auf), T * (this.n % 4 === 3 ? 0.85 : 1.35), re); await V.warte(0.1);
+}

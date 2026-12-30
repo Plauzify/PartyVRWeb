@@ -1,0 +1,7 @@
+// Am Tisch: abheben, ans Ohr, erschlagen. Am Schrank: Stecker nehmen und stecken
+export default async function (g, h) {
+  const { v3, bild, hand, knopf, me, rig, zug } = h, t = g.team(me), Z = v3(0, -0.1, -1).normalize(), C = g.C[t], pal = (p, d) => p.clone().addScaledVector(d, -0.06);
+  if (!g.teams[t].indexOf(me)) { const s = C.findIndex(c => c.z === 'sauer'); if (s >= 0) { knopf('R', 0, 'squeeze'); const p = g.T_[t][s].a.position.clone().add(v3(0, 0.3, 0.2)); await zug('R', p.clone().add(v3(0, 0.4, 0.05)), p, 0.15, Z); return; } const k = C.findIndex(c => c.z === 'ruf' && !c.hoer); if (k < 0) { knopf('R', 0, 'squeeze'); return bild(); } if (C[k].wer !== me) { knopf('R', 0, 'squeeze'); hand('R', pal(g.T_[t][k].p.clone().add(v3(0, 0.26, 0)), Z), Z); await bild(); await bild(); knopf('R', 1, 'squeeze'); return h.V.warte(0.15); } hand('R', rig.head.clone().add(v3(0.16, -0.05, 0)), v3(0, 0.5, -0.5).normalize()); return bild(); }
+  const k = C.findIndex(c => c.z === 'ruf' && c.hoer); if (k < 0) return bild(); const n = [0, 2, 4].find(q => g.K[t][q].ort < 0 && g.K[t][q + 1].ort < 0); if (n === undefined) return bild(); const c = { ...C[k] };
+  for (const [m, o] of [[n, c.a], [n + 1, c.b + 6]]) { hand('R', pal(g.halter(t, m), Z), Z); await bild(); await bild(); knopf('R', 1, 'squeeze'); await h.V.warte(0.15); await zug('R', pal(g.halter(t, m), Z), pal(g.buchse(t, o), Z), 0.35, Z); knopf('R', 0, 'squeeze'); await h.V.warte(0.15); }
+}

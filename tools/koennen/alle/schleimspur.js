@@ -1,0 +1,5 @@
+// Beide Fühler halten und dorthin lenken, wo am meisten Platz ist
+export default async function (g, h) {
+  const { v3, hand, knopf, bild, me } = h; if (!g.alive[me]) return bild(); const W = g.W_[me], z = g.Z[me], f = v3(0, 0, -1).applyQuaternion(W.quaternion), L = s => W.localToWorld(v3(s * 0.27, 1.38, -0.62)); let best = 0, bw = -9; for (const s of [0, -0.6, 0.6, -1, 1]) { let x = z.x, y = z.z, a = z.a, n = 0; for (; n < 24; n++) { if (n < 8) a += s * 0.23; x -= Math.sin(a) * 0.45; y -= Math.cos(a) * 0.45; if (n > 2 && g._wand(x, y, me, 0.45)) break; } const w = n - Math.hypot(x, y) * 0.15 - Math.abs(s) * 0.2; if (w > bw) { bw = w; best = s; } }
+  this.st = (this.st ?? 0) * 0.7 + best * 0.3; const zurueck = f.clone().multiplyScalar(-0.15 * this.st); for (const [S, k] of [['L', -1], ['R', 1]]) { const p = L(k); if (this.an) p.addScaledVector(zurueck, -k); hand(S, p.addScaledVector(f, -0.062 * 0), f); } await bild(); if (!this.an || !g.gf.L.d.held) { this.an = 1; knopf('L', 0, 'squeeze'); knopf('R', 0, 'squeeze'); await bild(); await bild(); knopf('L', 1, 'squeeze'); knopf('R', 1, 'squeeze'); await bild(); }
+}

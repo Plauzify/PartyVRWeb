@@ -1,0 +1,7 @@
+// Kanonier: Griff fassen, Rohr richten, Lunte zünden. Kugel: Arme zur Scheibe
+export default async function (g, h) {
+  const { v3, bild, hand, knopf, me, rig, jetzt } = h, t = g.team(me), Z = g.Z[t], F = g.F[t].s, V = v3(0, 0, -1), c = x => Math.max(-1, Math.min(1, x));
+  if (g.kugel(t) === me) { if (Z.ph !== 'flug') return bild(); const s = g.P[me].s, T = Math.max(0.15, (s.z + 44) / -Z.v.z), p = g.scheibe(g.t + T), lx = c((p.x - s.x - Z.v.x * T) / (T * T) * 0.3), ly = c((p.y - s.y - Z.v.y * T + 2.5 * T * T) / (T * T) * 0.35), k = rig.head; for (const [n, e] of [['L', -1], ['R', 1]]) hand(n, k.clone().add(v3(e * 0.25 + lx * 0.3, -0.35 + ly * 0.3, -0.45)), V); return bild(); }
+  if (Z.ph !== 'ziel' && Z.ph !== 'lunte') { knopf('L', 0, 'squeeze'); this.b = null; return bild(); } const G = g.R[t].localToWorld(v3(-0.34, 0.04, 1.12)).add(v3(0, 0, 0.06)); if (!g.halt_?.L) { knopf('L', 0, 'squeeze'); hand('L', G, V); await bild(); await bild(); knopf('L', 1, 'squeeze'); await bild(); this.b = { p: G, a: F.a, e: F.e }; this.t0 = jetzt(); return; } if (!this.b) return bild();
+  const L = g._loesung(t, g.t + (Z.ph === 'lunte' ? Math.max(0, 1.4 - g.t + Z.t0) : 1.6)); hand('L', this.b.p.clone().add(v3((L.a - this.b.a) / 0.85, -(L.e - this.b.e) / 0.95, 0)), V); if (jetzt() - this.t0 > 1.2) hand('R', g.lunte(t).add(v3(0.0, -0.02, 0.2)), V); else hand('R', v3(G.x + 0.8, 1.2, 1.3), V); return bild();
+}

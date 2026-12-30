@@ -1,0 +1,6 @@
+// Zum nächsten fremden Ei, zwei nehmen, heim ins eigene Nest
+export default async function (g, h) {
+  const { v3, hand, knopf, bild, me, rig, gehe, stick, P } = h, T = g.trag(me), n = g.nester[me], f = rig.feet, Z = v3(-Math.sin(rig.yaw), 0, -Math.cos(rig.yaw)); void P;
+  if (T.length >= 2) { gehe(n.x, n.z); for (const e of T) hand(e.s, rig.head.add(v3((e.s === 'R' ? 0.2 : -0.2), -0.45, -0.1)).addScaledVector(Z, 0.3), Z); if (Math.hypot(f.x - n.x, f.z - n.z) < 1.05) { stick('L', 0, 0); for (const e of T) { hand(e.s, v3(n.x, 1.0, n.z).lerp(rig.head.setY(1.0), 0.15), v3(0, -1, 0)); for (let k = 0; k < 9; k++) await bild(); knopf(e.s, 0, 'squeeze'); for (let k = 0; k < 6; k++) await bild(); } } return bild(); }
+  const e = g.E.filter(e => g._darf(e, me) && e.wo !== 'luft').sort((a, b) => a.p.distanceTo(f) - b.p.distanceTo(f))[0]; if (!e) return bild(); const d = Math.hypot(f.x - e.p.x, f.z - e.p.z); if (d > 0.95) { gehe(e.p.x, e.p.z); return bild(); } stick('L', 0, 0); const s = T.some(x => x.s === 'R') ? 'L' : 'R'; knopf(s, 0, 'squeeze'); hand(s, e.p, v3(0, -1, 0)); for (let k = 0; k < 4; k++) await bild(); hand(s, e.p, v3(0, -1, 0)); knopf(s, 1, 'squeeze'); for (let k = 0; k < 14; k++) await bild();
+}

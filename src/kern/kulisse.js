@@ -1,6 +1,6 @@
 // Bausteine für Szenen: Böden, Wände, Räume, Himmel und einfache Körper im Tusche-Format.
 import * as THREE from 'three';
-import { ink, T, U, RAUSCH } from './tusche.js';
+import { ink, T, U, TRIPU, RAUSCH, BAUSTEINE } from './tusche.js';
 import { raw, dress } from './modelle.js';
 import { texture } from './texturen.js';
 import { W, tick, Rng } from './welt.js';
@@ -36,19 +36,52 @@ export function room(w, h, d, o = {}) {
   for (const [ww, x, z, r, k] of [[w, 0, -d / 2, 0, 'n'], [w, 0, d / 2, Math.PI, 's'], [d, -w / 2, 0, Math.PI / 2, 'w'], [d, w / 2, 0, -Math.PI / 2, 'o']]) { if (o.skip?.includes(k)) continue; g.add(wall(ww, h, o.wall ?? 'tapete', x, z, r, { tile: o.wallTile ?? t, tex: o.wallTex, tone: o.wallTone })); if (o.base !== false) { const b = box(ww, 0.22, 0.06, T.coal); b.position.set(x + Math.sin(r) * 0.03, 0.11, z + Math.cos(r) * 0.03); b.rotation.y = r; g.add(b); const c = box(ww, 0.12, 0.09, T.coal); c.position.set(x + Math.sin(r) * 0.045, h - 0.06, z + Math.cos(r) * 0.045); c.rotation.y = r; g.add(c); } }
   return g;
 }
-/** Himmel im Rausch: ein Kaleidoskop, und ganz oben schaut ein Auge zurück */
-const himmelStoff = t => new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { uMap: { value: t }, uTrip: U.uTrip, uTripT: U.uTripT },
-  vertexShader: 'varying vec2 vUv; varying vec3 vD; void main(){ vUv = uv; vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-  fragmentShader: `precision highp float; varying vec2 vUv; varying vec3 vD; uniform sampler2D uMap; ${RAUSCH}
+/** Himmel im Rausch: zehn Arten (uHimmel), dazu ein Auge, das deinem Blick folgt, und ein Mond, der zwinkert. Nüchtern kostet er nur die Abfrage. */
+const himmelStoff = t => new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { uMap: { value: t }, ...TRIPU, uHimmel: U.uHimmel, uAuge: U.uAuge, uMond: U.uMond, uBlick: U.uBlick },
+  vertexShader: 'varying vec2 vUv; varying vec3 vD; void main(){ vUv = uv; vD = mat3(modelMatrix) * position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `precision highp float; varying vec2 vUv; varying vec3 vD; uniform sampler2D uMap; uniform int uHimmel; uniform vec4 uAuge, uMond; uniform vec3 uBlick; ${RAUSCH}
+  ${BAUSTEINE}
+  /** Ein Auge in der Ebene f (Lidspalte von -1 bis 1), offen 0…1, b: wohin es schaut. a: wie deckend */
+  vec4 auge(vec2 f, float offen, vec2 b, float h) {
+    float lid = abs(f.y) - 0.62 * offen * (1.0 - f.x * f.x); vec2 r = f - b * 0.34; float R = length(r);
+    vec3 k = mix(vec3(0.94, 0.92, 0.88), regenbogen(h + R * 1.2) * (0.6 + 0.4 * sin(atan(r.y, r.x) * 26.0 + sin(R * 18.0) * 1.5)), smoothstep(0.42, 0.39, R)); k = mix(k, vec3(0.02), smoothstep(0.2, 0.17, R)); k += 0.9 * smoothstep(0.07, 0.04, length(r - vec2(-0.11, 0.12)));
+    k *= 0.2 + 0.8 * smoothstep(0.0, -0.2, lid); float rand = smoothstep(0.075, 0.03, abs(lid)) * step(abs(f.x), 1.06); return vec4(mix(k, vec3(0.02), rand), max(smoothstep(0.015, -0.015, lid) * step(abs(f.x), 1.0), rand) * smoothstep(0.0, 0.08, offen));
+  }
   void main(){ vec3 c = texture2D(uMap, vUv).rgb; if (uTrip > 0.0) {
-    vec3 d = normalize(vD); float t = uTripT, hoch = acos(clamp(d.y, -1.0, 1.0)), a = atan(d.z, d.x) + hoch * 0.5 * sin(t * 0.07) + t * 0.02, seg = 6.28318 / 12.0; a = abs(mod(a, seg) - seg * 0.5);
-    vec2 p = hoch * vec2(cos(a), sin(a)); vec2 q = p * 3.2; for (int i = 0; i < 3; i++) { q = abs(q) - vec2(0.62 + 0.12 * sin(t * 0.11), 0.34); q = mat2(0.82, 0.57, -0.57, 0.82) * q * 1.32; }
-    float f = length(q), m = smoothstep(0.42, 0.58, 0.5 + 0.5 * sin(f * 5.5 - t * 0.55)), l = 0.16 + 0.5 * m * smoothstep(2.0, 0.35, hoch);
-    vec3 k = mix(regenbogen(hoch * 0.55 - t * 0.03), regenbogen(hoch * 0.55 + f * 0.22 - t * 0.03 + 0.4), m) * l;
-    float R = hoch / 0.42; vec2 e = vec2(d.x, d.z) / max(sin(hoch), 0.001) * R; float lid = abs(e.y) - 0.62 * (1.0 - e.x * e.x) , au = smoothstep(0.03, -0.03, lid) * step(abs(e.x), 1.0);
-    float ir = length(e), pu = 0.17 + 0.04 * sin(t * 0.4); vec3 iris = regenbogen(ir * 1.1 - t * 0.06) * (0.55 + 0.45 * sin(atan(e.y, e.x) * 26.0 + sin(ir * 18.0 - t * 0.5) * 1.5)); vec3 ae = mix(iris, vec3(0.9), smoothstep(0.47, 0.5, ir)); ae = mix(vec3(0.02), ae, smoothstep(pu, pu + 0.03, ir)); ae *= smoothstep(0.0, -0.09, lid) * 0.85 + 0.15;
-    k = mix(k, ae, au); k = mix(k, vec3(0.02), smoothstep(0.035, 0.0, abs(lid)) * step(abs(e.x), 1.02));
-    c = mix(c, k + c * 0.45, uTrip); } gl_FragColor = vec4(c, 1.0); }` });
+    vec3 d = normalize(vD), k; float t = uTripT, hoch = acos(clamp(d.y, -1.0, 1.0)), az = atan(d.z, d.x), l = dot(c, vec3(0.3333)); vec2 p = hoch * vec2(cos(az), sin(az));
+    if (uHimmel == 0) { // Kaleidoskop
+      float a = az + hoch * 0.5 * sin(t * 0.07) + t * 0.02, sg = 6.28318 / 12.0; a = abs(mod(a, sg) - sg * 0.5); vec2 q = hoch * vec2(cos(a), sin(a)) * 3.2; for (int i = 0; i < 3; i++) { q = abs(q) - vec2(0.62 + 0.12 * sin(t * 0.11), 0.34); q = mat2(0.82, 0.57, -0.57, 0.82) * q * 1.32; }
+      float f = length(q), m = smoothstep(0.42, 0.58, 0.5 + 0.5 * sin(f * 5.5 - t * 0.55)); k = mix(regenbogen(hoch * 0.55 - t * 0.03), regenbogen(hoch * 0.55 + f * 0.22 - t * 0.03 + 0.4), m) * (0.16 + 0.5 * m * smoothstep(2.0, 0.35, hoch));
+    } else if (uHimmel == 1) { // Nordlicht
+      k = regenbogen(0.6) * 0.07; for (int j = 0; j < 3; j++) { float J = float(j), u = 0.16 + 0.17 * J + 0.07 * sin(az * 3.0 + t * 0.09 + J * 2.0) + 0.05 * sin(az * 5.0 - t * 0.13 + J), y = d.y - u; k += regenbogen(0.12 + J * 0.22 + y * 0.9) * smoothstep(0.0, 0.03, y) * exp(-max(y, 0.0) * 5.0) * (0.42 + 0.2 * sin(az * 46.0 + 6.0 * sin(az * 4.0 + t * 0.1) + J)); }
+    } else if (uHimmel == 2) { // Sternwirbel, dicke Pinselstriche
+      vec2 q = p; float g = 0.0; for (int j = 0; j < 5; j++) { float J = float(j), w = J * 1.257 + 0.4; vec2 z = q - vec2(cos(w), sin(w)) * (0.75 + 0.3 * mod(J, 2.0)); float r = length(z), s = exp(-r * r * 9.0); float x = s * (2.4 + 0.3 * sin(t * 0.12 + J)); q = q - z + mat2(cos(x), sin(x), -sin(x), cos(x)) * z; g += exp(-r * r * 60.0); }
+      float s = 0.5 + 0.5 * sin(q.x * 26.0 + 5.0 * wolke(q * 3.0) + t * 0.2); k = mix(regenbogen(0.55 + 0.12 * s) * 0.32, regenbogen(0.62 + q.y * 0.15) * 0.62, smoothstep(0.3, 0.9, s)); k = mix(k, regenbogen(0.05) * 1.05 + 0.08, clamp(g, 0.0, 1.0) * (0.55 + 0.45 * s));
+    } else if (uHimmel == 3) { // breite Bogen rund um einen Punkt am Horizont
+      float R = acos(clamp(dot(d, normalize(vec3(uAuge.x, 0.05, uAuge.z) + vec3(0.001))), -1.0, 1.0)), s = R * 4.2 - t * 0.1, i = floor(s), b = s - i; k = mix(regenbogen(i * 0.19), regenbogen(i * 0.19 + 0.19), smoothstep(0.86, 1.0, b)) * (0.5 - 0.1 * b);
+    } else if (uHimmel == 4) { // unter Wasser: das Licht der Oberfläche
+      vec2 q = d.xz / max(d.y + 0.16, 0.08); float n = lichtnetz(q * 1.6, t * 0.7) + 0.5 * lichtnetz(q * 0.7 + 4.0, t * 0.5), a = smoothstep(-0.05, 0.5, d.y); k = mix(vec3(0.0, 0.1, 0.2), vec3(0.04, 0.42, 0.5), a) + n * a * mix(vec3(0.4, 0.8, 0.7), regenbogen(0.1), 0.3) * 0.6;
+    } else if (uHimmel == 5) { // Zuckerwolken
+      vec2 q = d.xz / (0.35 + max(d.y, 0.0)) * 2.4 + vec2(t * 0.02, 0.0); float a = wolke(q + wolke(q * 2.0)) * 0.6 + 0.4 * wolke(q * 2.7 - t * 0.01), s = smoothstep(0.42, 0.62, a); k = mix(mix(vec3(0.5, 0.76, 0.95), vec3(0.98, 0.7, 0.6), smoothstep(0.45, 0.0, d.y)), mix(vec3(1.0, 0.66, 0.85), vec3(1.0, 0.94, 0.96), smoothstep(0.5, 0.8, a)), s) * 0.72; k = mix(k, k * regenbogen(a) * 1.5, 0.3);
+    } else if (uHimmel == 6) { // Kuppel aus Glas
+      float r = hoch * 3.3, i = floor(r), n = 6.0 + 5.0 * i, a = (az / 6.28318 + 0.5 + 0.013 * i) * n, j = mod(floor(a), n), f = min(min(r - i, i + 1.0 - r), min(fract(a), 1.0 - fract(a)) * max(hoch, 0.1) * 6.0 / n * 3.3); k = regenbogen(zufall(vec2(i, j)) + 0.05 * sin(t * 0.3 + i + j)) * (0.4 + 0.25 * sin(t * 0.2 + i * 2.0 + j)) * smoothstep(0.02, 0.05, f);
+    } else if (uHimmel == 7) { // Strahlen von einer Sonne, die sich kaum merklich dreht
+      vec3 s = normalize(vec3(uAuge.x, 0.45, uAuge.z) + vec3(0.001)), x = normalize(cross(s, vec3(0.0, 1.0, 0.0))), y = cross(x, s); float R = acos(clamp(dot(d, s), -1.0, 1.0)), w = atan(dot(d, y), dot(d, x)) + t * 0.012, b = sin(w * 14.0) * min(R, 0.8) * 9.0; k = mix(regenbogen(0.1 + R * 0.12), regenbogen(0.5 + R * 0.1), smoothstep(-0.12, 0.12, b)) * 0.52; k = mix(k, regenbogen(0.05) * 0.7 + 0.3, smoothstep(0.2, 0.19, R)); k = mix(k, vec3(0.03), smoothstep(0.012, 0.004, abs(R - 0.2)));
+    } else if (uHimmel == 8) { // viele Augen
+      vec2 q = vec2(az * 3.1831, (1.5708 - hoch) * 3.4); q.x += 0.5 * mod(floor(q.y), 2.0) ; vec2 i = floor(q), f = (q - i - 0.5) * vec2(2.3, 2.6); i.x = mod(i.x + 10.0, 20.0); float g = zufall(i); k = mix(regenbogen(0.55 + 0.1 * d.y) * 0.2, regenbogen(0.8) * 0.3, wolke(q * 0.8 + t * 0.03)); vec2 b = vec2(dot(uBlick - d, normalize(vec3(-d.z, 0.0, d.x) + 0.001)), uBlick.y - d.y);
+      vec4 a = auge(f, smoothstep(0.35, 0.7, 0.5 + 0.5 * sin(t * (0.2 + 0.2 * g) + g * 50.0)) * step(0.35, g) * 0.9, clamp(b, -0.8, 0.8), g); k = mix(k, a.rgb * 0.75, a.a);
+    } else { // Tinte im Wasser
+      vec2 q = p * 1.5; float a = wolke(q + t * 0.02), b = wolke(q * 1.7 + a * 3.0 - t * 0.03), e = wolke(q * 3.0 + b * 3.5); k = mix(regenbogen(b * 0.9 + 0.1), regenbogen(e * 0.7 + 0.55), smoothstep(0.3, 0.7, a)) * (0.14 + 0.62 * e * b + 0.2 * smoothstep(0.55, 0.75, e));
+    }
+    k = mix(k, k * 0.5, smoothstep(0.03, -0.12, d.y)) + c * 0.28;
+    if (uMond.w > 0.0) { // Mond mit Gesicht, ab und zu fällt ein Lid zu
+      vec3 x = normalize(cross(uMond.xyz, vec3(0.0, 1.0, 0.0))), y = cross(x, uMond.xyz); vec2 f = vec2(dot(d, x), dot(d, y)) / 0.2; float R = length(f) / uMond.w, vorn = step(0.0, dot(d, uMond.xyz));
+      if (R < 1.25 && vorn > 0.5) { f /= uMond.w; float g = zufall(floor(f * 3.0 + 20.0)), zw = 1.0 - smoothstep(0.86, 0.95, sin(t * 0.7)); vec3 m = mix(vec3(0.98, 0.95, 0.82), regenbogen(0.1 + 0.2 * f.y), 0.25) * (0.8 + 0.2 * f.x - 0.08 * smoothstep(0.24, 0.2, length(f - vec2(0.55, 0.45))) - 0.1 * smoothstep(0.17, 0.13, length(f - vec2(-0.62, -0.3))));
+        vec2 b = vec2(dot(uBlick, x), dot(uBlick, y)); vec4 aL = auge((f - vec2(-0.34, 0.2)) / 0.24, 0.95, b, 0.55), aR = auge((f - vec2(0.34, 0.2)) / 0.24, 0.06 + 0.89 * zw, b, 0.55); m = mix(m, aL.rgb, aL.a); m = mix(m, aR.rgb, aR.a);
+        float mu = f.y + 0.42 - 0.35 * f.x * f.x, ma = smoothstep(0.02, 0.0, abs(mu) - 0.13 * sqrt(max(0.0, 1.0 - f.x * f.x * 4.0)) ) * step(abs(f.x), 0.5); m = mix(m, mix(vec3(0.03), vec3(0.97), step(0.18, fract(f.x * 7.0)) * step(0.25, abs(mu) * 12.0)), ma); m = mix(m, vec3(0.03), smoothstep(0.03, 0.01, length(vec2(f.x, max(abs(f.y + 0.03) - 0.09, 0.0)) - vec2(0.03 * f.y, 0.0))));
+        m = mix(m, vec3(0.03), smoothstep(0.93, 0.955, R)); k = mix(k, m, smoothstep(1.0, 0.985, R)); k += regenbogen(0.1) * 0.25 * smoothstep(1.25, 1.0, R) * step(1.0, R); } }
+    if (uAuge.w > 0.0) { vec3 x = normalize(cross(uAuge.xyz, vec3(0.0, 1.0, 0.0))), y = cross(x, uAuge.xyz); vec4 a = auge(vec2(dot(d, x), dot(d, y)) / 0.42, uAuge.w, clamp(vec2(dot(uBlick, x), dot(uBlick, y)) * 1.4, -0.8, 0.8), 0.1 - t * 0.03); k = mix(k, a.rgb * 0.95, a.a * step(0.0, dot(d, uAuge.xyz))); }
+    c = mix(c, clamp(k, 0.0, 1.0), uTrip); } gl_FragColor = vec4(c, 1.0); }` });
 /** Himmel: Verlauf mit Mond, Sternen und gezeichneten Wolkenbänken. Folgt dem Blick, bewegt sich sonst nicht. */
 export function sky(o = {}) {
   const c = document.createElement('canvas'); c.width = 3072; c.height = 1536; const g = c.getContext('2d'); g.scale(1.5, 1.5); const r = new Rng(o.seed ?? 3), G = t => `rgb(${t * 255 | 0},${t * 255 | 0},${t * 255 | 0})`, top = o.top ?? 0.07, low = o.low ?? 0.3;
@@ -61,3 +94,20 @@ export function sky(o = {}) {
 }
 /** Leuchtender Streifen oder Kreis am Boden */
 export function mark(R, tone = 0.95, o = {}) { const g = o.fill ? new THREE.CircleGeometry(R, 40) : new THREE.RingGeometry(R - (o.w ?? 0.05), R, 48); g.rotateX(-Math.PI / 2); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: new THREE.Color(tone, tone, tone), transparent: o.alpha !== undefined, opacity: o.alpha ?? 1, depthWrite: false })); m.userData.noShadow = true; m.userData.own = true; m.position.y = o.y ?? 0.02; m.renderOrder = 1; return m; }
+/** Viele kleine feste Körper (box, cyl, ring, plane …) einer Gruppe zu wenigen Netzen verschmelzen. Spart Zeichenaufrufe.
+ *  Nur für Teile, die sich nie einzeln bewegen. Modelle aus Paketen, Instanzen und bewegte Gruppen bleiben, wie sie sind. */
+export function fest(g) {
+  g.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(g.matrixWorld).invert(), M = new THREE.Matrix4(), N = new THREE.Matrix3(), V = new THREE.Vector3(), T_ = new Map();
+  g.traverse(o => { if (o.isMesh && !o.isInstancedMesh && !o.isSkinnedMesh && o.userData.own && o.geometry.index && o.geometry.attributes.aH && o.visible && o.children.every(c => c === o.userData.line)) { const k = o.material.uuid + (o.userData.noShadow ? 's' : '') + (o.userData.line ? 'l' : '') + (o.geometry.attributes.uv ? 'u' : ''); if (!T_.has(k)) T_.set(k, []); T_.get(k).push(o); } });
+  for (const L of T_.values()) {
+    if (L.length < 2) continue; const namen = Object.keys(L[0].geometry.attributes).filter(n => L.every(o => o.geometry.attributes[n])), r = new THREE.BufferGeometry(), I = []; let v0 = 0;
+    for (const o of L) { const n = o.geometry.attributes.position.count; M.multiplyMatrices(inv, o.matrixWorld); const kehr = M.determinant() < 0, x = o.geometry.index.array; for (let i = 0; i < x.length; i += 3) I.push(x[i] + v0, x[i + (kehr ? 2 : 1)] + v0, x[i + (kehr ? 1 : 2)] + v0); v0 += n; }
+    for (const n of namen) {
+      const a0 = L[0].geometry.attributes[n], s = a0.itemSize, A = new a0.array.constructor(v0 * s); let p = 0;
+      for (const o of L) { const a = o.geometry.attributes[n], c = a.count; if (n === 'position' || n === 'aN' || n === 'aH') { M.multiplyMatrices(inv, o.matrixWorld); N.getNormalMatrix(M); const ganz = !(a.array instanceof Float32Array), l0 = ganz ? 127 : 1; for (let i = 0; i < c; i++) { const q = i * a.itemSize; V.set(a.array[q], a.array[q + 1], a.array[q + 2]); if (n === 'position') V.applyMatrix4(M); else if (V.lengthSq() > 0) V.applyMatrix3(N).normalize().multiplyScalar(l0); A[p + q] = V.x; A[p + q + 1] = V.y; A[p + q + 2] = V.z; for (let e = 3; e < s; e++) A[p + q + e] = a.array[q + e]; } } else A.set(a.array.subarray(0, c * s), p); p += c * s; }
+      r.setAttribute(n, new THREE.BufferAttribute(A, s, a0.normalized));
+    }
+    r.setIndex(I); r.computeBoundingSphere(); const m = new THREE.Mesh(r, L[0].material), l = L[0].userData.line; if (l) { const u = new THREE.Mesh(r, l.material); u.matrixAutoUpdate = false; m.add(u); m.userData.line = u; } Object.assign(m.userData, { own: true, noShadow: L[0].userData.noShadow }); m.renderOrder = L[0].renderOrder; for (const o of L) { o.geometry.dispose(); o.removeFromParent(); } g.add(m);
+  }
+  return g;
+}

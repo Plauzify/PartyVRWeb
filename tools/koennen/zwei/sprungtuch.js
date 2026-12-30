@@ -1,0 +1,5 @@
+// Dem Schatten nach, Tuch spannen, beim dritten Mal kippen
+export default async function (g, h) {
+  const { v3, bild, hand, me, rig, gehe, blick, V } = h, t = g.team(me), T = g.T[t], j = g.partner(me), d = g._dran(t), c = g._wagen(t), o = g.ort(j), sag = m => { if (!V.log.length) V.log.push(''); V.log[0] += ` ${g.t.toFixed(1)}:${m}`; }; if (!this.an) { this.an = 1; g.on('spr', d => { if (d.t === t) sag(`${d.a}${d.n ?? ''} L${T.L.toFixed(1)}`); }); }
+  const k = g.teams[t].indexOf(me) ? 1 : -1, C = d ? d.o : v3(g.X[t], 0, -1), z = v3(Math.max(g.X[t] - 1.3, Math.min(g.X[t] + 1.3, C.x)) + k * 1.5, 0, C.z); gehe(z.x, z.z); const D = o.clone().sub(rig.feet).setY(0).normalize(), re = v3(-D.z, 0, D.x); blick(Math.atan2(-D.x, -D.z)); const fern = rig.feet.distanceTo(c) > o.distanceTo(c), kipp = d && d.z < 0.6 && d.j.n >= 2 ? (fern ? 1.5 : 0.8) : 1.08; this.h = (this.h ?? 1.08) + (kipp - (this.h ?? 1.08)) * 0.18; const q = rig.head.setY(this.h).addScaledVector(D, 0.4); hand('L', q.clone().addScaledVector(re, -0.36), D); hand('R', q.clone().addScaledVector(re, 0.36), D); return bild();
+}

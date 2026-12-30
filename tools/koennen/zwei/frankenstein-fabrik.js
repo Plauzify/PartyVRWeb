@@ -1,0 +1,8 @@
+// Teile holen, auflegen oder hinüberwerfen, nähen, Hebel ziehen
+export default async function (g, h) {
+  const { v3, bild, hand, knopf, me, zug } = h, t = g.team(me), k = g.teams[t].indexOf(me), e = k ? -1 : 1, M = g.Mo[t], Z = v3(0, -0.3, -e).normalize(), W = [0, 0, 1, 0, 1], pal = (p, d) => p.clone().addScaledVector(d, -0.06), alle = [0, 1, 2, 3, 4]; if (M.leb) return bild();
+  const m = g.trag(t, me)[0]; if (m) { const n = alle.find(n => g.passt(t, m, n)); if (n !== undefined) { hand('R', pal(g.slot(t, n).add(v3(0, 0.12, 0)), Z), Z); await h.V.warte(0.12); knopf('R', 0, 'squeeze'); return h.V.warte(0.12); } knopf('R', 0, 'squeeze'); return h.V.warte(0.2); }
+  if (M.s.every(s => s?.n >= 3)) { const H = g.hebel(t, k).add(v3(0, 0.42, 0)); knopf('R', 0, 'squeeze'); hand('R', pal(H, Z), Z); await bild(); await bild(); knopf('R', 1, 'squeeze'); await bild(); await zug('R', pal(H, Z), pal(H, Z).add(v3(0, -0.36, 0)), 0.3, Z); knopf('R', 0, 'squeeze'); return h.V.warte(0.3); }
+  const n = alle.find(n => M.s[n] && M.s[n].n < 3 && W[n] === k); if (n !== undefined) { const d = v3(0, -0.8, -e * 0.5).normalize(), a = pal(g.naht(t, n), d); await zug('R', a.clone().add(v3(0, 0.4, 0)), a, 0.18, d); await zug('R', a, a.clone().add(v3(0, 0.42, 0)), 0.2, d); return; }
+  const pl = g.plan(t), T = ['kopf', 'arm', 'arm', 'bein', 'bein']; for (const n of alle) { if (M.s[n]) continue; const z = g.L_[t].find(q => (q.z === 'liegt' || (q.z === 'regal' && q.k === k)) && q.a === T[n] && q.art === pl[n]); if (!z) continue; const d = v3(0.7, -0.1, -e * 0.3).normalize(); knopf('R', 0, 'squeeze'); hand('R', pal(z.p, d), d); await bild(); await bild(); await bild(); knopf('R', 1, 'squeeze'); await h.V.warte(0.15); return; } return bild();
+}

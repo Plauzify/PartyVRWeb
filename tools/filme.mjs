@@ -1,6 +1,7 @@
-// Kurze Filme für die Erklärung vor jedem Minispiel: node tools/filme.mjs [Namensteil …] [--bogen]
+// Kurze Filme für die Erklärung vor jedem Minispiel: node tools/filme.mjs [Namensteil oder =genauer Titel …] [--form=zwei] [--bogen] [--ordner=tmp/x]
+// Kameras: static film im Spiel, sonst drehbuch.mjs, sonst die Grundeinstellung
 // Bots spielen, die Zeit läuft in festen Schritten, jedes Bild wird mit WebCodecs verpackt. Ergebnis: assets/filme/<name>.webm
-import { start } from './probe.mjs'; import { mkdirSync, writeFileSync, statSync } from 'node:fs'; import { filmName } from './filmname.mjs';
+import { start } from './probe.mjs'; import { mkdirSync, writeFileSync, statSync } from 'node:fs'; import { filmName } from './filmname.mjs'; import { platz } from './platz.mjs';
 const arg = process.argv.slice(2), bogen = arg.includes('--bogen'), want = arg.filter(a => !a.startsWith('--')); mkdirSync('assets/filme', { recursive: true }); mkdirSync('tmp', { recursive: true });
 /** Einstellungen je Spiel: ab (Spielzeit, ab der gedreht wird), dann Kameras: [Versatz zum Platz x, y, z, Ziel x, y, z, Öffnung]. folge: Kamera läuft mit der Figur mit. wer: Platz, dem sie zusieht */
 export const DREH = {
@@ -12,15 +13,15 @@ const seite = async s => {
   await p.evaluateOnNewDocument(() => { const jetzt = performance.now.bind(performance), raf = requestAnimationFrame.bind(window), F = window.FILM = { an: false, t: 0, cbs: [] }; performance.now = () => F.an ? F.t : jetzt(); window.requestAnimationFrame = f => F.an ? (F.cbs.push(f), F.cbs.length) : raf(f); F.los = () => { F.t = jetzt(); F.an = true; }; F.schritt = async ms => { F.t += ms; const c = F.cbs; F.cbs = []; for (const f of c) f(F.t); await new Promise(r => { const m = new MessageChannel(); m.port1.onmessage = r; m.port2.postMessage(0); }); }; });
   await p.goto(s.url + 'index.html?probe'); await p.waitForFunction(() => document.title === 'fertig', { timeout: 20000 }); return p;
 };
-const s0 = await start({ w: 640, h: 360 }), p0 = await seite(s0), namen = await p0.evaluate(() => P.namen); await p0.close();
-const liste = namen.map((n, i) => [n, i]).filter(([n]) => !want.length || want.some(w => n.toLowerCase().includes(w.toLowerCase()))); let summe = 0;
+const form = arg.find(a => a.startsWith('--form='))?.slice(7), ordner = arg.find(a => a.startsWith('--ordner='))?.slice(9) ?? 'tmp', gleich = Math.min(4, +(arg.find(a => a.startsWith('--gleich='))?.slice(9) ?? 4)); mkdirSync(ordner, { recursive: true }); await platz(gleich); const s0 = await start({ w: 640, h: 360 }), p0 = await seite(s0), namen = await p0.evaluate(() => P.SPIELE.map(S => [S.titel, S.form])); await p0.close();
+const liste = namen.filter(([n, f]) => (!form || f === form) && (!want.length || want.some(w => w[0] === '=' ? n === w.slice(1) : n.toLowerCase().includes(w.toLowerCase())))).map(([n]) => [n, n]); let summe = 0;
 const arbeiter = async () => { const s = await start({ port: s0.port, w: 640, h: 360 }); while (liste.length) {
   const [n, i] = liste.shift(), D = { ...DREH._, ...drehbuch[n] }, p = await seite(s), t0 = Date.now();
   const r = await p.evaluate(async (i, D, bogen) => {
     const THREE = await import('three'), W = P.G.W, FPS = 24, SUB = 3, DAUER = D.dauer ?? 7.5, schnitt = 0.32; P.zu(); P.leute.zeigMich = true; P.leute.showNames = false; P.rig.hideHands = true; W.renderer.setPixelRatio(1); W.renderer.setSize(640, 360, false); dispatchEvent(new Event('resize'));
-    P.spiel(i, { schnell: true, seed: D.seed ?? 5 }); await new Promise(r => setTimeout(r, 300)); FILM.los(); let n = 0; while (!(P.g?.running && P.g.t >= D.ab) && n++ < 6000) await FILM.schritt(1000 / 40); if (!P.g?.running) return { fehler: 'kam nicht ins Spiel' };
+    const S = P.SPIELE.find(S => S.titel === i), C = await S.lade(); Object.assign(D, C.film ?? {}); P.spiel(i, { schnell: true, seed: D.seed ?? 5, teams: D.teams ?? 2 }); await new Promise(r => setTimeout(r, 300)); FILM.los(); let n = 0; while (!(P.g?.running && P.g.t >= D.ab) && n++ < 6000) await FILM.schritt(1000 / 40); if (!P.g?.running) return { fehler: 'kam nicht ins Spiel' };
     P.g.hud.visible = false; const cam = new THREE.PerspectiveCamera(50, 16 / 9, 0.06, 600), wer = D.wer ?? 0, slot = P.g.players[wer] ?? 0, f = P.leute.f[slot], st = P.g.st[slot], bilder = [], chunks = [], c2 = document.createElement('canvas'); c2.width = 640; c2.height = 360; const g = c2.getContext('2d', { willReadFrequently: false }), rt = document.querySelector('#bild'); let desc = null;
-    const enc = new VideoEncoder({ output: (c, m) => { const b = new Uint8Array(c.byteLength); c.copyTo(b); chunks.push({ t: c.timestamp / 1000, key: c.type === 'key', b }); desc ??= m?.decoderConfig; }, error: e => { bilder.fehler = String(e); } }); enc.configure({ codec: 'vp09.00.21.08', width: 640, height: 360, bitrate: D.rate ?? 300000, framerate: FPS, latencyMode: 'quality' });
+    const enc = new VideoEncoder({ output: (c, m) => { const b = new Uint8Array(c.byteLength); c.copyTo(b); chunks.push({ t: c.timestamp / 1000, key: c.type === 'key', b }); desc ??= m?.decoderConfig; }, error: e => { bilder.fehler = String(e); } }); enc.configure({ codec: 'vp09.00.21.08', width: 640, height: 360, bitrate: D.rate ?? 240000, framerate: FPS, latencyMode: 'quality' });
     const N = Math.round(DAUER * FPS), K = D.k, weich = new THREE.Vector3(), ort = new THREE.Vector3(), Q = new THREE.Quaternion(), yaw = st.rotation.y; let erst = true; const alt = W.renderer.render.bind(W.renderer); W.renderer.render = () => {};
     for (let b = 0; b < N; b++) {
       for (let q = 0; q < SUB; q++) await FILM.schritt(1000 / FPS / SUB); const t = b / FPS, je = DAUER / K.length, k = Math.min(K.length - 1, Math.floor(t / je)), u = (t - k * je), C = K[k]; if (C[7] !== undefined && false) void 0;
@@ -41,6 +42,6 @@ const arbeiter = async () => { const s = await start({ port: s0.port, w: 640, h:
     // Gegenprobe: lässt sich der Film abspielen?
     FILM.an = false; const v = document.createElement('video'); v.muted = true; v.src = URL.createObjectURL(new Blob([buf], { type: 'video/webm' })); const ok = await new Promise(r => { v.onloadeddata = () => r([v.videoWidth, v.duration]); v.onerror = () => r(v.error?.message ?? 'Fehler'); setTimeout(() => r('keine Antwort'), 4000); }); return { d: btoa(s), bilder, ok, fehler: bilder.fehler, f: window.fehler.slice(0, 2) };
   }, i, D, bogen).catch(e => ({ fehler: e.message }));
-  if (r.d) { const z = `assets/filme/${filmName(n)}.webm`; writeFileSync(z, Buffer.from(r.d, 'base64')); summe += statSync(z).size; r.bilder?.forEach((b, k) => writeFileSync(`tmp/film-${String(i).padStart(2, '0')}-${k}.jpg`, Buffer.from(b.split(',')[1], 'base64'))); }
+  if (r.d) { const z = `assets/filme/${filmName(n)}.webm`; writeFileSync(z, Buffer.from(r.d, 'base64')); summe += statSync(z).size; r.bilder?.forEach((b, k) => writeFileSync(`${ordner}/film-${filmName(n)}-${k}.jpg`, Buffer.from(b.split(',')[1], 'base64'))); }
   console.log(`${r.fehler || !Array.isArray(r.ok) ? 'FEHLER' : 'gut   '} ${n.padEnd(20)} ${((r.d?.length ?? 0) * 0.75 / 1024).toFixed(0)} KB  ${JSON.stringify(r.ok ?? '')} ${r.fehler ?? ''} ${(r.f ?? []).join(' ')} ${((Date.now() - t0) / 1000).toFixed(0)}s`); await p.close(); } await s.stop(); };
-await Promise.all(Array.from({ length: Math.min(4, liste.length) }, arbeiter)); await s0.stop(); console.log((summe / 1048576).toFixed(1) + ' MB'); process.exit();
+await Promise.all(Array.from({ length: Math.min(gleich, liste.length) }, arbeiter)); await s0.stop(); console.log((summe / 1048576).toFixed(1) + ' MB'); process.exit();

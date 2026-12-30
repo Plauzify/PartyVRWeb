@@ -1,0 +1,6 @@
+// Zieht den Egel ab, der am weitesten oben sitzt, und wirft ihn dem Nächsten an den Kopf.
+export default async function (g, h) {
+  const { v3, hand, knopf, bild, w, me, V, P } = h, vor = w(0, -0.1, -1).sub(w(0, 0, 0)), ruhe = S => hand(S, w(S === 'R' ? 0.26 : -0.26, 1.15, -0.38), vor); const e = g.E.filter(e => e.wo === 'sitzt' && e.i === me).sort((a, b) => b.s - a.s)[0]; if (!e) { ruhe('L'); ruhe('R'); return bild(); }
+  const S = e.teil === 1 ? 'L' : e.teil === 0 ? 'R' : 'R'; ruhe(S === 'R' ? 'L' : 'R'); await bild(); const p = e.p.clone(), d = vor; hand(S, p, d); await bild(); await bild(); knopf(S, 1, 'squeeze'); await bild(); await bild(); const weg = p.clone().add(v3(0, 0.05, 0)).addScaledVector(vor, 0.26); await h.zug(S, p, weg, 0.16, d); await bild(); await bild();
+  if (e.wo !== 'hand') { knopf(S, 0, 'squeeze'); return bild(); } const z = g.gegner(me)[0]; if (z === undefined) return bild(); const A = w(S === 'R' ? 0.26 : -0.26, 1.6, 0.05); await h.zug(S, weg, A, 0.2, d); const Z = P.leute.head(z), v = 8, T = Z.distanceTo(A) / v, D = Z.sub(A); D.y += 7 * T * T / 2; D.normalize(); let los = false; const t0 = h.jetzt(); for (;;) { const t = h.jetzt() - t0; hand(S, A.clone().addScaledVector(D, t * v / 1.7), D); await bild(); if (t > 0.08 && !los) { los = true; knopf(S, 0, 'squeeze'); } if (t > 0.13) break; } await V.warte(0.15);
+}

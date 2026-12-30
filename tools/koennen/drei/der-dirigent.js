@@ -1,0 +1,10 @@
+/** Musiker: rechtzeitig mit dem passenden Schlegel zuschlagen. Dirigent: Trigger halten, Muster schlagen, zeigen, Fermate. */
+export default async function (g, h) {
+  const { rig, v3, hand, knopf, bild, zug, me, P, V } = h, ry = (x, y, z) => v3(x, y, z).applyAxisAngle(v3(0, 1, 0), rig.yaw);
+  if (g.solo === me) {
+    const m = rig.head.add(v3(0.1, -0.35, -0.42)), R = [v3(-1, 0, 0), v3(1, 0, 0), v3(0, 1, 0), v3(0, -1, 0)]; V.k ??= 0; if (g.kraft < 5) { hand('R', m, v3(0, 0.3, -1)); hand('L', rig.head.add(v3(-0.3, -0.5, -0.2)), v3(0, 0, -1)); knopf('L', 0); return bild(); } const j = g.dreier[V.k % 3]; if (V.k++ % 2) { const a = rig.head.add(v3(-0.25, -0.3, -0.3)); hand('L', a, P.leute.head(j).add(v3(0, -0.3, 0)).sub(a).normalize()); knopf('L', 1); await V.warte(0.1); } else knopf('L', 0);
+    for (let k = 0; k < 4; k++) { const d = R[(k * 3 + V.k) % 4]; hand('R', m.clone().addScaledVector(d, -0.2), v3(0, 0.3, -1)); knopf('R', 0); await V.warte(0.14); knopf('R', 1); await bild(); await zug('R', m.clone().addScaledVector(d, -0.2), m.clone().addScaledVector(d, 0.25), 0.12, v3(0, 0.3, -1)); V.log.push('Schlag ' + d.toArray().join('')); } knopf('R', 0); if (V.k % 3 === 0) { hand('L', rig.head.add(v3(-0.3, 0.2, -0.2)), v3(0, 1, 0)); hand('R', rig.head.add(v3(0.3, 0.2, -0.2)), v3(0, 1, 0)); knopf('L', 1, 'squeeze'); knopf('R', 1, 'squeeze'); await V.warte(0.8); knopf('L', 0, 'squeeze'); knopf('R', 0, 'squeeze'); V.log.push('Fermate'); } return bild();
+  }
+  const u = g.uhr, L = g.noten.filter(n => g._meine(me, n) && !n.sp[me] && n.e > u - 0.1).sort((a, b) => a.e - b.e), n = L[0], ruhe = s => rig.head.add(ry(s === 'L' ? -0.24 : 0.24, -0.25, -0.2)); if (!n) { hand('L', ruhe('L'), ry(0, 0.3, -1)); hand('R', ruhe('R'), ry(0, 0.3, -1)); return bild(); }
+  const z = g.ziel[me][n.d], s = n.d === 1 || n.d === 3 ? 'L' : 'R', d = ry(0, -0.2, -1).normalize(), ende = z.clone().addScaledVector(d, -0.335), an = ende.clone().add(ry(0, 0.12, 0.26)); hand(s, an, d); if (n.e - u < 0.12) { await zug(s, an, ende, 0.09, d); V.log.push('schlägt ' + n.d); await bild(); hand(s, an, d); } return bild();
+}

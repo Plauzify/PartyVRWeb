@@ -18,7 +18,7 @@ import { runMatch } from './ablauf/partie.js';
 import * as T from './ablauf/tafeln.js';
 
 const $ = id => document.getElementById(id), q = new URLSearchParams(location.search);
-const PACKS = ['hand', 'figuren', 'dinge', 'waffen', 'kulisse', 'spielzeug', 'autos', 'bauten', 'grusel', 'kolosse', 'fern'];
+const PACKS = ['hand', 'figuren', 'dinge', 'waffen', 'kulisse', 'spielzeug', 'autos', 'bauten', 'grusel', 'kolosse', 'fern', 'rauch', 'doppel'];
 let lobby = null, match = null;
 
 async function boot() {
@@ -34,7 +34,7 @@ async function openLobby() { lobby = new Lobby(); lobby.onStart = o => net.send(
 async function start(o) {
   if (match) return; net.playing = true; const s = match = new Scope(); s.info = o; net.reset(); await rig.iris(s, false, 0.4).catch(() => {}); lobby?.close(); lobby = null;
   try { await runMatch(s, o); } catch (e) { if (e !== ABORT) console.error(e); }
-  s.stop(); match = null; net.playing = false; net.reset(); leute.dropAll(); leute.anchors = []; leute.f.forEach((f, i) => leute.anchor(i, null)); rig.seatOn(null); rig.size(1); rig.walk = null; rig.hideHands = false; if (net.isHost && net.active) net.setRules({}); else if (!net.active && !net.slots.some(x => x.owner === net.me)) net.local(); await openLobby();
+  s.stop(); match = null; net.playing = false; trip.halten = false; net.reset(); leute.dropAll(); leute.anchors = []; leute.f.forEach((f, i) => leute.anchor(i, null)); rig.seatOn(null); rig.size(1); rig.walk = null; rig.hideHands = false; if (net.isHost && net.active) net.setRules({}); else if (!net.active && !net.slots.some(x => x.owner === net.me)) net.local(); await openLobby();
 }
 net.on('start', d => start(d)); net.on('schluss', () => match?.stop());
 net.onLost = (why, playing) => { note(why); if (playing) match?.stop(); };
@@ -45,7 +45,7 @@ belt.onFlick = (p, v) => { net.send('stummel', { p: p.toArray(), v: v.toArray(),
 // --- Menü im Browserfenster ---
 function note(t) { $('info').textContent = t; }
 function who() { const w = WHO[O.who]; $('werName').textContent = w.name; $('werText').textContent = w.about; }
-function refresh() { const on = net.active; $('raumBox').hidden = on; $('imRaum').hidden = !on; if (on) { $('codeText').textContent = net.code; $('wer-da').textContent = 'Im Raum: ' + net.slots.map((s, i) => s.bot ? `${nameOf(i)} (Bot)` : nameOf(i)).join(', '); } $('mikro').textContent = voice.state === 'verboten' ? 'Mikrofon gesperrt' : voice.muted ? 'Mikrofon aus' : 'Mikrofon an'; rig.setWho(net.slots[net.mySlot()]?.who ?? O.who); }
+function refresh() { const on = net.active; who(); $('raumBox').hidden = on; $('imRaum').hidden = !on; if (on) { $('codeText').textContent = net.code; $('wer-da').textContent = 'Im Raum: ' + net.slots.map((s, i) => s.bot ? `${nameOf(i)} (Bot)` : nameOf(i)).join(', '); } $('mikro').textContent = voice.state === 'verboten' ? 'Mikrofon gesperrt' : voice.muted ? 'Mikrofon aus' : 'Mikrofon an'; rig.setWho(net.slots[net.mySlot()]?.who ?? O.who); }
 function me() { net.setMe($('name').value.trim(), O.who); rig.setWho(O.who); save(); who(); }
 async function wake() { initSound(); preload(['klick', 'zug', 'pust', 'feuerzeug', 'glut']); music('menue'); if (!voice.muted) await voice.open(); refresh(); }
 /** Ton und Mikrofon anstoßen, aber nicht auf die Antwort warten: Die Stimme kommt nach, sobald das Mikrofon erlaubt ist. */

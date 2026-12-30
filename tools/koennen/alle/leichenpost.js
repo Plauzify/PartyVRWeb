@@ -1,0 +1,7 @@
+// Lenker halten, passendes Paket greifen, mit Vorhalt zum Ziel werfen, Hunde wegklingeln
+export default async function (g, h) {
+  const { v3, hand, knopf, bild, zug, me, jetzt } = h, o = g.R[me], s = g.S[me], f = v3(0, -0.1, -1), W = p => o.localToWorld(p), gr = n => hand(n, W(v3(n === 'L' ? -0.28 : 0.28, 1.05, -0.3)), f); gr('L'); gr('R'); knopf('L', 1, 'squeeze'); knopf('R', 1, 'squeeze');
+  if (s.hund && (this.k ?? 0) < jetzt()) { this.k = jetzt() + 0.35; knopf('L', 1, 'trigger'); await bild(); await bild(); knopf('L', 0, 'trigger'); }
+  const z = g.Zi.find(z => !g.weg_.has(z.id) && z.s > s.s + 4 && z.s < s.s + 7 && o.pk.some(p => p.k === z.k)); if (!z || s.hund) return bild(); const n = o.pk.findIndex(p => p.k === z.k), S = n ? 'R' : 'L'; knopf(S, 0, 'squeeze'); const t0 = jetzt(); while (jetzt() - t0 < 0.12) { hand(S, W(v3(n ? 0.4 : -0.4, 0.95, -0.08)), f); await bild(); } knopf(S, 1, 'squeeze'); await bild(); await bild(); await bild();
+  while (z.s - s.s > 2.6) { hand(S, W(v3(-z.e * 0.1, 1.25, 0)), f); await bild(); if (jetzt() - t0 > 3) break; } const T = 0.55, a = v3(-z.e * 0.1, 1.25, 0), ziel = o.worldToLocal(z.p.clone()), v = ziel.clone().sub(a).divideScalar(T); v.z += s.v; v.y += 4.9 * T; const t1 = jetzt(); while (jetzt() - t1 < 0.12) { hand(S, W(a.clone().addScaledVector(v, jetzt() - t1)), f); await bild(); } knopf(S, 0, 'squeeze'); hand(S, W(a.clone().addScaledVector(v, jetzt() - t1)), f); await bild(); await bild(); void zug;
+}

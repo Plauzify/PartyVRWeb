@@ -1,0 +1,97 @@
+// Vier kleine Fallbeile auf dem Schafott: Hand durch das Loch, Beute heraus. Jede gerissene Faser bringt das Beil näher.
+import { Spiel, THREE, W, v3, clamp, rand, rig, net, leute, nameOf, fx, play, make, many, mood, lamp } from '../spiel.js';
+import { plane, sky, box, cyl, block, fest } from '../../kern/kulisse.js';
+import { Batch, fern } from '../../kern/modelle.js';
+import { Seil, zz, TAU } from './_mga1.js';
+
+const BZ = -0.33, LOCH = 0.9, HOCH = 1.015, TIEF = 0.79, GRIFF = [-0.43, 1.28, -0.3], BALKEN = 2.62, UP = v3(0, 1, 0);
+/** Drei Plätze in der Wanne: je weiter hinten, desto mehr wert. [x, y, z hinter dem Beil, Wert, Modell, Größe] */
+const BEUTE = [[0.085, 0.83, -0.12, 1, 'muenze', 0.062], [-0.08, 0.85, -0.2, 3, 'mga1_beutel', 1], [0.05, 0.83, -0.275, 6, 'mga1_krone', 0.95]];
+
+export class Fallbeil extends Spiel {
+  static titel = 'Fallbeil'; static art = 'Nerven'; static runden = 4; static zeit = 26; static musik = 'finale'; static guertel = false; static einheit = 'Münzen'; static paket = 'mga1';
+  static text = {
+    ziel: 'Vor dir steht ein kleines Fallbeil, dahinter liegt Beute. Streck die Hand durch das Loch, greif zu und zieh sie wieder heraus, bevor das Beil fällt.',
+    links: 'Zieh am Ring neben dir. Die Schnur führt zum Fallbeil deines rechten Nachbarn und reißt dort eine Faser durch. Du hast drei Züge je Runde.', rechts: 'Greif in die Wanne. Vorn liegt eine Münze, in der Mitte ein Beutel, ganz hinten eine Krone.',
+    koerper: 'Bleib vor deinem Fallbeil stehen. Schau nach rechts, dann siehst du, wann dein Nachbar hineingreift.', punkte: 'Münze eins, Beutel drei, Krone sechs. Verlierst du die Hand, ist die ganze Beute dieser Runde weg.',
+    tipp: 'Das Beil hängt an drei Fasern. Sind alle gerissen, fällt es sofort. Danach spannt sich das Seil neu.' };
+  static tasten = [['B', 'greif', 'Beute nehmen und herausziehen'], ['L', 'greif', 'Ring packen und herunterziehen'], ['B', 'hand', 'Hand schnell zurückziehen']];
+  static film = { ab: 6, folge: true, dauer: 8, k: [[-0.65, 1.5, 0.25, 0.1, 1.15, -0.4, 60], [2.2, 1.9, -1.9, 0.8, 1.15, -0.2, 54]] };
+
+  build() {
+    const g = this.root, q = this.rng, n = this.players.length, B = this.breite = Math.max(5.2, n * 1.75 + 1); this.reihe(1.75); mood({ sun: [-0.45, 0.75, 0.35], shade: 0.55, fog: [0.2, 14, 70, 1] }); g.add(sky({ low: 0.36, top: 0.06, seed: 31, moon: [1420, 270, 95], turn: 0.1 }));
+    const pf = plane(80, 80, 'pflaster', { tile: 3.2, tex: { tone: 0.36 } }); pf.position.y = -1.7; g.add(pf); const f = new THREE.Group(), deck = block(B, 0.14, 3.3, 'dielen', { tile: 2.6, tex: { tone: 0.44 } }); deck.position.set(0, -0.07, 0.15); g.add(deck);
+    for (let k = 0; k <= 5; k++) for (const z of [-1.4, 1.7]) { const s = box(0.14, 1.6, 0.14, 0.2); s.position.set((k / 5 - 0.5) * (B - 0.3), -0.9, z); f.add(s); } const tuch = box(B, 0.5, 0.05, 0.1); tuch.position.set(0, -0.36, -1.5); f.add(tuch);
+    // Balken mit Rollen über den Plätzen, daran laufen die Schnüre
+    const bal = box(B, 0.12, 0.14, 0.18); bal.position.set(0, BALKEN + 0.08, -0.42); f.add(bal); for (const s of [1, -1]) { const p = box(0.14, BALKEN + 0.1, 0.14, 0.18); p.position.set(s * (B / 2 - 0.12), BALKEN / 2, -0.42); f.add(p); const k = box(0.1, 0.8, 0.1, 0.18); k.position.set(s * (B / 2 - 0.36), BALKEN - 0.24, -0.42); k.rotation.z = s * 0.8; f.add(k); } g.add(f); fest(f);
+    // Marktplatz: Häuser, Laternen, das große Fallbeil, davor die Menge
+    const b = new Batch(60); for (let k = 0; k < 20; k++) { const a = (k + 0.5) / 20 * TAU, r = 21 + (k % 3) * 1.8; b.put(['haus1', 'haus2', 'haus3'][k % 3], Math.sin(a) * r, -1.7, -Math.cos(a) * r, -a, 1.5); } b.put('kapelle', 3.5, -1.7, -34, 0, 1.4); for (const x of [-7.5, 7.5]) { b.put('laterne', x, -1.7, -5.5, 0, 1.15); b.put('kaefigmensch', x * 0.98, 3.5, -8.6, x, 1); b.put('galgen', x * 1.1, -1.7, -9.5, x > 0 ? 2.4 : 0.7, 1.2); } for (let k = 0; k < 9; k++) b.put(['kiste', 'fass', 'korb'][k % 3], (k - 4) * 1.6 + q.range(-0.3, 0.3), -1.7, -2.3 + q.range(-0.15, 0.15), k, 1); const pod = [5.4, -1.7, -12.5];
+    b.put('mga1_fallbeil', pod[0], pod[1], pod[2], -0.3, 5.4); g.add(b.build()); this.gross_ = make('mga1_klinge'); this.gross_.scale.set(5.4, 3.4, 5.4); this.gross_.rotation.y = -0.3; g.add(this.gross_); this.pod = pod;
+    this.menge = [0, 1, 2].map(k => many(fern('publikum' + (k + 1)), 26)); this.koepfe = []; for (let k = 0; k < 78; k++) { const r = k / 13 | 0, c = k % 13; this.koepfe.push({ m: k % 3, k: k / 3 | 0, p: v3((c - 6) * 0.95 + q.range(-0.22, 0.22) + (r % 2) * 0.45, -1.7, -3.9 - r * 1.15 + q.range(-0.2, 0.2)), s: q.range(1.0, 1.14), w: q.range(0, 6), y: 0 }); } for (const m of this.menge) g.add(m.group);
+    // Geräte
+    const P = this.players; this.beil = {}; this.S = {}; const put = (id, x, y, z, ry = 0, s = 1) => { const m = many(id, n); P.forEach((i, k) => { this.st[i].updateMatrix(); m.set(k, new THREE.Matrix4().compose(v3(x, y, z), new THREE.Quaternion().setFromAxisAngle(UP, ry), v3(s, s, s)).premultiply(this.st[i].matrix)); }); g.add(m.group); return m; };
+    put('mga1_fallbeil', 0, 0, BZ); put('korb', 0.44, 0, BZ + 0.05, 0, 0.85); put('kopf1', 0.44, 0.24, BZ + 0.05, 2.6, 0.55);
+    for (const i of P) { const K = this.beil[i] = make('mga1_klinge'); this.st[i].add(K); K.scale.y = 0.62; K.position.set(0, HOCH, BZ); const R = make('mga1_ring'); this.st[i].add(R); R.position.set(...GRIFF); this.S[i] = { ring: R, dinge: BEUTE.map(() => null), y: HOCH, v: 0, zuck: 0, fas: 3 }; }
+    this.zug = {}; this.trag = {}; this.leine = {}; for (const i of P) { const a = this.zug[i] = new Seil(2, 0.0065, 0.78, { streifen: true }), t = this.trag[i] = [0, 1, 2].map(() => new Seil(5, 0.0062, 0.92)); g.add(a.m, ...t.map(x => x.m), (this.leine[i] = new Seil(2, 0.0075, 0.8, { streifen: true })).m); }
+    // feste Schnüre am Balken entlang zum Nachbarn
+    P.forEach((i, k) => { const j = P[(k + 1) % n], a = this.w(i, GRIFF[0], BALKEN, GRIFF[2]), z = this.w(j, 0.31, BALKEN, BZ), s = new Seil(4, 0.0065, 0.78, { streifen: true }); const y = k === n - 1 && n > 1 ? BALKEN + 0.17 : BALKEN; s.P[0].copy(a); s.P[1].copy(a).setY(y); s.P[2].lerpVectors(a, z, 0.5).setY(y - 0.02); s.P[3].copy(z).setY(y); s.P[4].copy(z).setY(1.26); s.legen(); g.add(s.m); });
+    const r = many('zahnrad1', 2 * n); P.forEach((i, k) => { r.set(k * 2, new THREE.Matrix4().compose(this.w(i, GRIFF[0], BALKEN, GRIFF[2]), new THREE.Quaternion(), v3(0.1, 0.1, 0.1))); r.set(k * 2 + 1, new THREE.Matrix4().compose(this.w(i, 0.31, BALKEN, BZ), new THREE.Quaternion(), v3(0.1, 0.1, 0.1))); }); g.add(r.group);
+    for (const [k, x] of [-7.5, 7.5].entries()) lamp(k, v3(x, 1.7, -5.5), 7, 0.8); this.hudAt = [0, 3.05, -4.1, 0, 1.2]; this.schatten = { r: 11, at: [0, -1, -5] };
+    this.on('nimm', d => this._nimm(d)); this.on('raub', d => this._raub(d)); this.on('leg', d => this._leg(d)); this.on('riss', d => this._riss(d)); this.on('zuck', d => { const s = this.S[d.i]; s.zuck = 0.35; play('knarz', { at: this.w(d.i, 0, 1.2, BZ), vol: 0.7, rate: rand(0.8, 1.2) }); }); this.on('zieht', d => this._zieht(d)); this.on('hand', d => this._ab(d));
+  }
+  neu() {
+    for (const i of this.players) { const s = this.S[i]; Object.assign(s, { y: HOCH, v: 0, zuck: 0, fas: 3, faellt: false, lieg: 0, ab: null, zuege: 3, zt: -9, druck: 0, grenz: rand(1.1, 2.4), drin: null, wart: 0 }); for (let k = 0; k < 3; k++) this._setz(i, k); for (const S of ['L', 'R']) this.hand(i, S, null); } this._finger(1); this.cd = {}; this.nr = 0; this.jub = 0;
+    if (this.mich >= 0) { const i = this.mich, s = this.S[i]; if (this.rg) this.ungreif(this.rg); this.rg = this.greif(s.ring, { r: 0.13, free: true, can: () => s.zuege > 0 && this.t - s.zt > 1.6 && this.running, onGrab: h => { s.halt = h; }, onHold: h => { const y = this.l(i, h.palm).y; s.ringY = clamp(GRIFF[1] - y, 0, 0.3); if (s.ringY > 0.13) { this.lass(this.rg); s.halt = null; h.buzz(0.9, 90); this.send('zieht', { i }); } }, onDrop: () => { s.halt = null; } }); }
+  }
+  weg() { this._finger(1); }
+  /** Finger nach dem Verlust der Hand verstecken und zur neuen Runde zurückgeben, an der eigenen Hand und an den Figuren */
+  _finger(k, i, side) { const z = F => { for (const b of F?.b ?? []) b[0]?.scale.setScalar(k ? 1 : 0.02); }; for (const j of i === undefined ? this.players : [i]) { for (const S of side ? [side] : ['L', 'R']) z(leute.f[j]?.hand[S].fingers); if (j === this.mich) for (const h of rig.hands) if (!side || h.side === side) z(h.model.fingers); } }
+  nachbar(i) { const P = this.players; return P[(P.indexOf(i) + 1) % P.length]; }
+  _setz(i, k) { const s = this.S[i], B = BEUTE[k]; s.dinge[k]?.d && this.dinge.includes(s.dinge[k].d) && this.ungreif(s.dinge[k].d); s.dinge[k]?.m.removeFromParent(); const m = make(B[4]); m.scale.setScalar(B[5]); m.position.set(B[0], B[1], BZ + B[2]); if (k === 0) m.rotation.set(-0.4, 0.4, 0); this.st[i].add(m); const o = s.dinge[k] = { m, k, wo: 'wanne', t: 0 }; if (i === this.mich) o.d = this.greif(m, { r: 0.1, can: h => o.wo === 'wanne' && !s.ab && this.l(i, h.palm).z < BZ + 0.02, onGrab: h => { this.send('nimm', { i, k, s: h.side }); }, onDrop: () => { if (o.wo === 'hand') this.send('leg', { i, k }); } }); }
+  _nimm(d) { const o = this.S[d.i].dinge[d.k]; o.wo = 'hand'; o.s = d.s; play(d.k ? 'klirr' : 'muenze', { at: this.w(d.i, 0, LOCH, BZ - 0.2), vol: 0.5, rate: 0.9 }); }
+  _leg(d) { const o = this.S[d.i].dinge[d.k], B = BEUTE[d.k]; if (o.wo !== 'hand') return; o.wo = 'wanne'; o.m.position.set(B[0], B[1], BZ + B[2]); }
+  /** Beute ist durch das Loch heraus */
+  _raub(d) { const s = this.S[d.i], o = s.dinge[d.k], B = BEUTE[d.k]; if (o.wo === 'weg') return; o.wo = 'weg'; o.t = this.t; if (o.d?.held) this.lass(o.d); const p = this.st[d.i].localToWorld(o.m.position.clone()); o.m.visible = false; fx.fly(B[4], p, this.w(d.i, 0.44, 0.6, BZ + 0.05), 1, B[5], 0.45, 0.25); fx.sparks(p, 6, 0.012, 1, 1.2); play('muenze', { at: p, vol: 0.8, rate: 1 + d.k * 0.12 }); if (d.k === 2) play('ohh', { at: v3(0, 0, -6), vol: 0.5 }); this.add(d.i, B[3], leute.head(d.i).add(v3(0, 0.52, 0))); this.spaeter(1.3, () => { if (!s.ab) this._setz(d.i, d.k); }); }
+  /** Eine Faser reißt. Bei der dritten fällt das Beil. */
+  _riss(d) { const s = this.S[d.i], p = this.w(d.i, 0.33, 1.05, BZ + 0.03); if (s.faellt || s.lieg) return; s.fas = d.f; s.zuck = 0.5; s.v = -0.35; play('pfeil', { at: p, vol: 0.9, rate: 1.5 - 0.2 * d.f }); play('knarz', { at: p, vol: 0.8 }); fx.puff(p, 3, 0.05, 0.8); if (d.i === this.mich) for (const h of rig.hands) h.buzz(0.6, 70); if (d.f <= 0) { s.faellt = true; s.v = 0; } }
+  _zieht(d) { const s = this.S[d.i], j = this.nachbar(d.i), p = this.w(d.i, ...GRIFF); s.zuege--; s.zt = this.t; play('nagel', { at: p, vol: 0.7, rate: 0.7 }); play('rattern', { at: this.w(j, 0, BALKEN, BZ), vol: 0.5 }); if (j === this.mich && d.i !== j) fx.word(nameOf(d.i) + ' zieht', this.w(j, 0, 1.62, BZ - 0.5), 0.07, { life: 0.9 }); if (net.runs(j)) this.spaeter(0.22, () => { const q = this.S[j]; if (!q.faellt && !q.lieg) { q.druck = 0; q.grenz = rand(0.9, 2.2); this.send('riss', { i: j, f: q.fas - 1 }); } }); }
+  /** Hand ab: Beute der Runde weg, Blut, die Hand fällt in die Wanne */
+  _ab(d) {
+    const s = this.S[d.i]; if (s.ab) return; s.ab = d.s; const p = this.w(d.i, 0, LOCH, BZ); if (net.runs(d.i)) this.points[d.i] = 0; fx.blood(p, 60, 0.06, 0.02); fx.blood(p.clone().add(v3(0, 0.05, 0.1)), 40, 0.045, 0.02); play('hacken', { at: p, vol: 1, rate: 0.7 }); play('blut', { at: p, vol: 1 }); play('schrei', { at: leute.head(d.i), vol: 1, rate: 0.85 + (net.slots[d.i]?.who ?? 0) * 0.05 }); play('jubel', { at: v3(0, 0, -6), vol: 0.7 }); this.jub = 2.4; leute.f[d.i]?.zuck(1.6);
+    for (const o of s.dinge) if (o.wo === 'hand') { if (o.d?.held) this.lass(o.d); o.wo = 'wanne'; const B = BEUTE[o.k]; o.m.position.set(B[0], B[1], BZ + B[2]); } this.hand(d.i, d.s, 'mga1_stumpf', 'griff', { pos: [d.s === 'R' ? 0.02 : -0.02, 0.004, 0.062] }); const m = make('hand'); m.scale.setScalar(0.9); m.position.set(0, LOCH - 0.06, BZ - 0.17); m.rotation.set(0.3, Math.PI + 0.3, 0.2); this.st[d.i].add(m); (this.reste ??= []).push(m); this.sprudel = { ...(this.sprudel ?? {}), [d.i]: this.t + 5 };
+    this._finger(0, d.i, d.s); if (d.i === this.mich) { this.ruf('Die Hand ist ab', 1.6, 0.2); for (const h of rig.hands) h.buzz(1, 500); }
+  }
+  fertig() { return this.players.every(i => this.S[i].ab); }
+  ende() { for (const m of this.reste ?? []) this.scope.wait(2.5).then(() => m.removeFromParent(), () => {}); this.reste = []; this.sprudel = {}; }
+  /** Hand im Loch? Liefert die Seite. */
+  _drin(i) { for (const S of ['R', 'L']) { const p = this.l(i, leute.handAt(i, S)); if (p.z < BZ - 0.015 && Math.abs(p.x) < 0.17 && p.y > 0.72 && p.y < 1.12) return S; } return null; }
+  immer(dt) {
+    this.jub = Math.max(0, (this.jub ?? 0) - dt); for (const c of this.koepfe) { const hoch = this.jub > 0 ? 0.13 * Math.abs(Math.sin(W.t * 7 + c.w)) : 0; c.y += (hoch - c.y) * Math.min(1, dt * 12); this.menge[c.m].set(c.k, v3(c.p.x, c.p.y + c.y, c.p.z), Math.atan2(-c.p.x, 3 - c.p.z) * 0.6 + 0.05 * Math.sin(W.t * 0.8 + c.w), c.s); }
+    const u = W.t % 9, gy = u < 6.5 ? TIEF + (HOCH - TIEF) * clamp(u / 6) : Math.max(TIEF, HOCH - 5 * (u - 6.5) ** 2); this.gross_.position.set(this.pod[0], this.pod[1] + gy * 5.4, this.pod[2]);
+    for (const i of this.players) {
+      const s = this.S[i], K = this.beil[i], frei = this.running && s.y !== undefined; if (frei && s.lieg) { s.lieg -= dt; if (s.lieg <= 0) { s.lieg = 0; s.fas = 3; s.druck = 0; s.grenz = rand(1.1, 2.4); s.faellt = false; } } s.zuck = Math.max(0, (s.zuck ?? 0) - dt);
+      if (s.faellt && !s.lieg) { const y0 = s.y; s.v -= 11 * dt; s.y += s.v * dt; if (y0 > LOCH + 0.02 && s.y <= LOCH + 0.02) { const h = net.runs(i) && this.running && !s.ab ? this._drin(i) : null; if (h) this.send('hand', { i, s: h }); } if (s.y <= TIEF) { s.y = TIEF; s.lieg = 2.6; play('kawumm', { at: this.w(i, 0, LOCH, BZ), vol: 0.5, rate: 1.6 }); play('metall', { at: this.w(i, 0, LOCH, BZ), vol: 0.8 }); fx.sparks(this.w(i, 0, TIEF, BZ + 0.03), 10, 0.014, 1, 2); if (i === this.mich) for (const h of rig.hands) h.buzz(0.7, 90); } }
+      else { const ziel = s.lieg ? (s.lieg > 2 ? TIEF : TIEF + (HOCH - TIEF) * clamp((2 - s.lieg) / 1.8)) : HOCH - (3 - s.fas) * 0.012; s.v += ((ziel - s.y) * 160 - s.v * 15) * dt; s.y += s.v * dt; }
+      const w = s.zuck * 0.02 * Math.sin(W.t * 60 + i); K.position.set(w * 0.4, s.y + w, BZ); K.rotation.z = w * 0.8;
+      for (const [k, t] of this.trag[i].entries()) { const x = 0.334 + (k - 1) * 0.022, o = this.w(i, x, 1.215, BZ + 0.03), u = this.w(i, 0.334 + (k - 1) * 0.012, 0.69, BZ + 0.004); if (k < s.fas && !s.faellt) { const z = s.zuck * 0.03; for (let e = 0; e <= 5; e++) { t.P[e].lerpVectors(o, u, e / 5); t.P[e].x += z * Math.sin(W.t * 70 + k * 2) * Math.sin(e / 5 * Math.PI); } } else { const l = 0.15 + 0.04 * k, r = 0.035; for (let e = 0; e <= 5; e++) t.P[e].set(o.x + (k - 1) * 0.02 * e / 5 + r * Math.sin(e * 1.3 + k * 2) * e / 5, o.y - l * e / 5 + (e === 5 ? 0.03 : 0), o.z + r * Math.cos(e * 1.3 + k * 2) * e / 5); } t.legen(); }
+      { const L = this.leine[i], a = this.w(i, 0.334, 1.262, BZ + 0.02), z = this.w(i, w, s.y + 0.165, BZ); L.P[0].copy(a); L.P[1].copy(this.w(i, 0.0, 1.262, BZ + 0.01)); L.P[2].copy(z); if (s.faellt) L.P[1].y -= 0.02; L.legen(); }
+      const ry = i === this.mich && s.halt ? s.ringY : Math.max(0, 0.16 * (1 - (this.t - (s.zt ?? -9)) / 0.9)); s.ring.position.y = GRIFF[1] - ry - (s.zuege > 0 ? 0 : 0.1); s.ring.rotation.y = 0.2 * Math.sin(W.t + i); const Z = this.zug[i], a = this.w(i, GRIFF[0], BALKEN, GRIFF[2]), b = this.w(i, GRIFF[0], s.ring.position.y + 0.05, GRIFF[2]); Z.P[0].copy(a); Z.P[1].lerpVectors(a, b, 0.5); Z.P[2].copy(b); Z.legen();
+      for (const o of s.dinge) if (o?.wo === 'hand' && i !== this.mich) o.m.position.copy(this.l(i, leute.handAt(i, o.s)));
+      if (this.sprudel?.[i] > this.t && this.running && Math.random() < dt * 26 && s.ab) { const p = leute.handAt(i, s.ab); fx.tropfen(p, 0.02); if (Math.random() < 0.3) fx.blood(p, 3, 0.03, 0.02); }
+      if (this.running && net.runs(i)) this._nerven(i, s, dt);
+    }
+  }
+  /** Solange eine Hand drin ist, altern die Fasern. Manchmal zuckt das Beil nur. */
+  _nerven(i, s, dt) { if (s.faellt || s.lieg) return; const d = s.ab ? null : this._drin(i); s.druck += dt * (d ? 1 : 0.1); if (d && Math.random() < dt * 0.9) this.send('zuck', { i }); if (s.druck > s.grenz) { s.druck = 0; s.grenz = rand(0.7, s.fas > 2 ? 2.4 : 1.8); this.send('riss', { i, f: s.fas - 1 }); } }
+  ich(i) { const s = this.S[i]; for (const o of s.dinge) if (o.wo === 'hand' && o.d?.held) { const p = this.l(i, o.d.held.palm); if (p.z > BZ + 0.09) { const h = o.d.held; h.buzz(0.5, 60); o.wo = 'gemeldet'; this.lass(o.d); this.send('raub', { i, k: o.k }); } } for (const h of rig.hands) { const p = this.l(i, h.palm), dr = p.z < BZ - 0.015 && Math.abs(p.x) < 0.17 && p.y > 0.72 && p.y < 1.12; if (dr) h.buzz(0.06 + 0.12 * (3 - s.fas), 20); } if (!rig.xr && rig.R.down && !s.ab) { this.warteD = this.t + 0.5; } }
+  bot(i, dt, b) {
+    const s = this.S[i], c = this.cd[i] ??= { was: 'ruh', bis: this.t + rand(0.3, 1), zz: this.t + rand(2, 6) }, H = (p, d = v3(0, 0, -1), pose = 'griff') => ({ p, d, pose }), vor = this.w(i, 0.05, LOCH + 0.03, BZ + 0.2); const li = this.w(i, -0.3, 1.02, -0.2); b.H = { pitch: -0.18, z: -0.04 }; b.speed = 15;
+    // Schnur: lohnt sich vor allem, wenn der Nachbar gerade hineingreift
+    const j = this.nachbar(i), q = this.S[j]; if (j !== i && s.zuege > 0 && this.t > c.zz && !c.zieh && this.t - s.zt > 1.8 && !q.ab && !q.lieg && s.ab !== 'L') { const lohnt = this._drin(j) ? (q.fas < 3 ? 0.9 : 0.35) : 0.02; if (Math.random() < dt * 2.4 * lohnt * (0.5 + this.skill)) c.zieh = this.t + 0.5; } if (c.zieh) { const k = c.zieh - this.t; b.H.yaw = -0.5; b.L = H(this.w(i, GRIFF[0], GRIFF[1] - (k < 0.12 ? 0.16 : 0), GRIFF[2] + 0.05), v3(0, 0.2, -1)); if (k <= 0) { c.zieh = 0; c.zz = this.t + rand(2, 5); this.send('zieht', { i }); } } else b.L = H(li, v3(0, 0, -1), 'offen');
+    if (s.ab) { b.R = H(this.w(i, 0.2, 1.25, -0.25), v3(0, 0.4, -1)); b.H = { pitch: -0.4, x: 0.02 * Math.sin(this.t * 9) }; return; }
+    if (c.was === 'ruh') { b.R = H(vor, undefined, 'offen'); if (this.t > c.bis && !s.lieg && !s.faellt) { const mut = [0, 0.28 + 0.2 * (1 - this.skill), 0.8, 1][s.fas] ?? 0; if (Math.random() < mut) { const D = s.dinge.filter(o => o.wo === 'wanne' && o.m.visible); if (D.length) { const z = Math.random(); c.o = D.find(o => o.k === (z < 0.3 ? 0 : z < 0.7 ? 1 : 2)) ?? D[0]; c.was = 'rein'; c.fas = s.fas; c.bis = this.t + rand(0.22, 0.4) + c.o.k * 0.12; } } else c.bis = this.t + rand(0.4, 0.9); } }
+    else if (c.was === 'rein') { const B = BEUTE[c.o.k]; b.R = H(this.w(i, B[0], B[1] + 0.06, BZ + B[2] + 0.02), v3(0, -0.2, -1), 'offen'); if (s.fas < c.fas && Math.random() < dt * 5 * this.skill) { c.was = 'raus'; c.leer = true; c.bis = this.t + 0.3; } if (this.t > c.bis) { if (c.o.wo === 'wanne') { this.send('nimm', { i, k: c.o.k, s: 'R' }); c.was = 'raus'; c.leer = false; c.bis = this.t + rand(0.28, 0.42); } else { c.was = 'raus'; c.leer = true; } } }
+    else { b.R = H(vor, undefined, 'griff'); if (this.t > c.bis) { const o = c.o; if (!c.leer && o.wo === 'hand') { if (this.l(i, leute.handAt(i, 'R')).z > BZ + 0.05) this.send('raub', { i, k: o.k }); else return; } c.was = 'ruh'; c.bis = this.t + rand(0.35, 1.0); } }
+  }
+}
+void cyl; void zz;

@@ -1,0 +1,8 @@
+// Walzer der Toten: Hände des Partners halten, Kopf über die Sohlen, bei genug Schwung gemeinsam auf das nächste Paar ziehen
+export default async function (g, h) {
+  const { v3, me, rig } = h, t = g.team(me), c = g.c[t], k = g.teams[t].indexOf(me), e = k ? -1 : 1, w = g.P[t], z = g.ziel(g.schritt(g.t - 0.2)); if (g.fall[t]) return h.bild();
+  this.r = ''; this.x ??= 0; this.z ??= 0; this.x += (e * z[0] - this.x) * 0.12; this.z += (e * z[1] - this.z) * 0.12; xr.position.x = 0.1 + this.x; xr.position.z = this.z; this.r = 'Schwung ' + Math.round(c.s) + (c.fest ? ' fest' : ' lose');
+  if (g.schritt() !== this.s_) { this.s_ = g.schritt(); this.l = ((this.l ?? '') + Math.round(c.s) + ' ').slice(-90); } this.r += ' Verlauf ' + (this.l ?? '');
+  let zug = v3(); const l = Math.hypot(c.p.x, c.p.z); if (c.s > 40 && g.t > (this.kalt ?? 0)) { this.kalt = g.t + 2.4; this.bis = g.t + 0.35; let d = c.p.clone().multiplyScalar(-1); if (l < g.rad() * 0.6) { let b = 9; g.c.forEach((q, j) => { if (j !== t && !g.fall[j] && q.p.distanceTo(c.p) < b) { b = q.p.distanceTo(c.p); d = q.p.clone().sub(c.p); } }); } this.d = d.normalize(); this.n = (this.n ?? 0) + 1; } if (g.t < (this.bis ?? 0)) zug = this.d.clone().multiplyScalar(0.27);
+  const m = w.position.clone().setY(1.2).add(zug).add(v3(z[0], 0, z[1]).applyQuaternion(w.quaternion).multiplyScalar(0.8)), q = v3(1, 0, 0).applyQuaternion(w.quaternion), f = v3(0, 0, -e).applyQuaternion(w.quaternion); h.hand('L', m.clone().addScaledVector(q, -e * 0.27).addScaledVector(f, -0.06), f); h.hand('R', m.clone().addScaledVector(q, e * 0.27).addScaledVector(f, -0.06), f); h.knopf('L', 1, 'squeeze'); h.knopf('R', 1, 'squeeze'); void rig; return h.bild();
+}

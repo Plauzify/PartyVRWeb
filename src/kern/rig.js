@@ -62,7 +62,7 @@ class Rig extends THREE.Group {
     // Meta-Taste lange gedrückt: Die Brille hat vorn neu festgelegt. Sitz und Blick ziehen nach.
     W.renderer.xr.getReferenceSpace()?.addEventListener?.('reset', () => { this._notiz('Neu ausgerichtet'); this.nachReset = 3; });
     // Nicht darauf warten: Manche Brillen antworten hier nie.
-    try { const r = [...(s.supportedFrameRates ?? [])].filter(f => f <= 90.5), m = Math.max(...r); if (r.length && s.frameRate !== m) s.updateTargetFrameRate(m)?.catch?.(() => {}); } catch { /* bleibt beim Standard */ }
+    try { const r = [...(s.supportedFrameRates ?? [])].filter(f => f <= 72.5), m = Math.max(...r); /* ruhige 72 statt wackliger 90 Bilder */ if (r.length && s.frameRate !== m) s.updateTargetFrameRate(m)?.catch?.(() => {}); } catch { /* bleibt beim Standard */ }
   }
   /** Ablauf der Sitzung für die Diagnose */
   _notiz(t) { const q = [...(this.session?.inputSources ?? [])].map(x => `${x.handedness}:${x.profiles?.[0] ?? '?'}${x.gamepad ? '' : ' ohne Tasten'}${x.gripSpace ? '' : ' ohne Griff'}`); this.t0 = t === 'Start' ? performance.now() : this.t0 ?? 0; this.spur.push(`${((performance.now() - this.t0) / 1000).toFixed(1)}s ${t} [${q.join(', ')}]`); if (this.spur.length > 14) this.spur.splice(1, 1); }
@@ -103,6 +103,8 @@ class Rig extends THREE.Group {
   ausrichten() {
     if (!this.xr) return; const n = this.neu; if (this.seatObj && this.riding) { this.seatOn(this.seatObj, this.sitzT); this._ride(); this.updateMatrixWorld(true); } else if (this.stand && this.neu) this.place(this.stand.p, this.stand.yaw); else if (this.stand) this.turnBy(wrap(this.stand.yaw - this.yaw)); this.neu = n;
   }
+  /** Blick im Sitz um a drehen (Stick beim Zielen). Der Kopf bleibt, wo er ist */
+  drehSitz(a) { if (!this.seatT) return; if (!this.xr) { this.look.y += a; return; } M.copy(this.seatT).multiply(this.cam.matrix); const x = M.elements[12], z = M.elements[14]; this.seatT.premultiply(new THREE.Matrix4().makeTranslation(-x, 0, -z)).premultiply(new THREE.Matrix4().makeRotationY(a)).premultiply(new THREE.Matrix4().makeTranslation(x, 0, z)); this._ride(); this.updateMatrixWorld(true); for (const h of this.hands) h.hist.length = 0; }
   _ride() { const e = this.seatObj.matrixWorld.elements, y = Math.atan2(e[8], e[10]); M.makeRotationY(y); M.setPosition(e[12], e[13], e[14]); M.multiply(this.seatT); M.decompose(this.position, this.quaternion, B); }
   /** Kurz vor dem Zeichnen: Ist der Sitz in diesem Bild weitergefahren, kommen Kopf und Hände mit */
   late() {

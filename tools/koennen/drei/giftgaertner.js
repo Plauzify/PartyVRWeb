@@ -1,0 +1,9 @@
+/** Gärtner: Samen werfen, gießen. Mäher: laufen, Sense durch Stängel und Herz ziehen */
+export default async function (g, h) {
+  const { rig, v3, hand, knopf, bild, gehe, blick, stick, me, V, zug } = h, f = rig.feet.setY(0), K = rig.head;
+  if (g.solo === me) {
+    blick(Math.PI, -0.35); const z = g.wache.map(j => g.ort(j)).sort((a, b) => a.z - b.z)[0] ?? v3(0, 0, 4), p = g.P.filter(q => q.an && q.g < 0.95).sort((a, b) => a.p.distanceTo(z) - b.p.distanceTo(z))[0]; if (p) { const o = K.clone().add(v3(0.25, -0.35, 0.35)), t = g.t; knopf('L', 1); while (g.t - t < 1 && g.running) { hand('L', o, p.p.clone().sub(o).normalize()); await bild(); } knopf('L', 0); V.log.push('gießt'); }
+    if ((g.cd.saat ?? 0) < g.t) { const a = K.clone().add(v3(-0.25, 0.05, -0.1)), d = z.clone().add(v3(0, 0, -1)).sub(a), T = 0.95, v = d.divideScalar(T).add(v3(0, 4.9 * T, 0)).divideScalar(1.7), n = v.clone().normalize(); hand('R', a, n); knopf('R', 1); await V.warte(0.12); await zug('R', a, a.clone().addScaledVector(n, 0.6), 0.6 / v.length(), n, k => { if (k > 0.75) knopf('R', 0); }); knopf('R', 0); V.log.push('wirft'); } return bild();
+  }
+  if (!g.da(me)) { stick('L', 0, 0); return bild(); } const p = g.plan(me, f), z = p.im ? p.im.q.p : p.l < 0.6 ? v3(0, 0, -6) : null, d = (z ?? p.z).clone().sub(f).setY(0); blick(Math.atan2(-d.x, -d.z), -0.2); const O = K.clone().setY(0.75), y = Math.atan2(-d.x, -d.z), ry = (x, q, w) => v3(x, q, w).applyAxisAngle(v3(0, 1, 0), y), st = async a => { hand('R', O.clone().add(ry(Math.sin(a) * 0.42, 0, -Math.cos(a) * 0.42)), ry(Math.sin(a), 0, -Math.cos(a))); await bild(); }; if (z && d.length() < 1.35) { stick('L', 0, 0); for (let a = 1.7; a > -1; a -= 0.15) await st(a); V.log.push(p.im ? 'mäht' : 'Herz'); return V.warte(0.12); } await st(1.5); gehe((z ?? p.z).x, (z ?? p.z).z);
+}

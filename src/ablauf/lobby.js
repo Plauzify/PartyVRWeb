@@ -7,11 +7,12 @@ import { plane, sky } from '../kern/kulisse.js';
 import { rig } from '../kern/rig.js';
 import { belt } from '../kern/guertel.js';
 import { play, music } from '../kern/ton.js';
+import { O, save } from '../kern/optionen.js';
 import { net } from '../netz/netz.js';
 import { leute } from '../figuren/leute.js';
 import * as T from './tafeln.js';
 
-export const SPOTS = [[-0.7, 0.35], [0.7, 0.35], [-1.9, -0.15], [1.9, -0.15]];
+export const SPOTS = [[-0.7, 0.35], [0.7, 0.35], [-1.9, -0.15], [1.9, -0.15], [-1.35, 1.25], [1.35, 1.25], [-2.5, 0.95], [2.5, 0.95]];
 export function graveyard(root, seed = 5) {
   const b = new Batch(60), r = new Rng(seed); root.add(sky({ moon: [1120, 270, 84], low: 0.36, top: 0.09, seed: 4, turn: 1.85 })); root.add(plane(90, 90, 'gras', { tile: 5, tex: { tone: 0.4 }, round: true })); const p = plane(9.4, 9.4, 'pflaster', { tile: 3, round: true, y: 0.02 }); root.add(p);
   for (let i = 0; i < 26; i++) { const a = r.range(-2.9, 2.9) + Math.PI, d = r.range(6.6, 20); const x = Math.sin(a) * d, z = Math.cos(a) * d; if (Math.abs(x) < 2.6 && z > 0) continue; b.put('grab' + r.int(1, 3), x, 0, z, Math.atan2(-x, -z) + r.range(-0.3, 0.3), r.range(0.95, 1.25)); }
@@ -28,13 +29,15 @@ export class Lobby extends Scope {
     this.onStop(() => { room.free(); rules.free(); set.free(); this.pick?.free(); }); room.onPress = id => this.press(id); belt.enabled = true; rig.walk = null; rig.seatOn(null); music('menue');
     this.refresh(); this.place(); net.onChange = () => { this.refresh(); };
   }
-  refresh() { leute.sync(); this.room.redraw(); this.rules.redraw(); if (this.mySlot !== net.mySlot()) this.place(); net.slots.forEach((s, i) => { if (net.isBot(i)) leute.put(i, this.spot(i), this.yaw(i), { gest: ['ruhe', 'winken', 'ruhe', 'finger'][i] }); }); this.onRefresh?.(); }
+  refresh() { leute.sync(); this.room.redraw(); this.rules.redraw(); if (this.mySlot !== net.mySlot()) this.place(); net.slots.forEach((s, i) => { if (net.isBot(i)) leute.put(i, this.spot(i), this.yaw(i), { gest: ['ruhe', 'winken', 'ruhe', 'finger'][i % 4] }); }); this.onRefresh?.(); }
   spot(i) { const [x, z] = SPOTS[i] ?? SPOTS[0]; return v3(x, 0, z); }
   yaw(i) { const p = this.spot(i); return Math.atan2(p.x, p.z + 2.1); }
   place() { this.mySlot = net.mySlot(); rig.place(v3(this.mySlot > 0 ? this.spot(this.mySlot).x * 0.35 : 0, 0, this.mySlot > 0 ? 0.1 + 0.0 : 0), 0); }
   async press(id) {
     const b = this.room; if (id[0] === 't' && id.length === 2) { b.typed = ((b.typed ?? '') + id[1]).slice(0, 5); b.redraw(); return; }
     if (id.startsWith('stumm')) { const { voice } = await import('../netz/stimme.js'); voice.toggle(net.slots[+id[5]]?.owner); b.redraw(); return; }
+    if (id === 'wer-' || id === 'wer+') { const s = net.slots[net.mySlot()], d = id === 'wer+' ? 1 : -1; let w = s.who; do w = (w + d + 8) % 8; while (w !== s.who && net.slots.some(x => x !== s && !x.bot && x.who === w)); net.setMe(O.name, w); save(); this.refresh(); return; }
+    if (id.startsWith('team')) { net.setTeam(+id[4]); this.refresh(); return; }
     const go = async (txt, f) => { b.info = txt; b.redraw(); try { await f(); b.info = ''; b.keys = false; } catch (e) { play('falsch'); b.info = e.message; if (!net.slots.length) net.local(); } this.refresh(); };
     if (id === 'auf') await go('Raum wird eröffnet …', () => net.host()); else if (id === 'bei') { b.keys = true; b.typed = ''; b.info = ''; b.redraw(); } else if (id === 'del') { b.typed = (b.typed ?? '').slice(0, -1); b.redraw(); } else if (id === 'zu') { b.keys = false; b.info = ''; b.redraw(); } else if (id === 'geh') await go('Verbinde …', () => net.join(b.typed)); else if (id === 'weg') { net.leave(); this.refresh(); }
     else if (id === 'los') this.onStart?.({ mode: net.rules.mode ?? 'brett' }); else if (id === 'ueben') { this.pick?.free(); this.pick = T.gamesBoard(i => this.onStart?.({ mode: 'uebung', game: i }), () => { this.pick.free(); this.pick = null; b.visible = true; }); this.pick.position.set(0, 1.62, -1.95); this.root.add(this.pick); b.visible = false; }

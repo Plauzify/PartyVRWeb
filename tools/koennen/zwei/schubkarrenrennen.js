@@ -1,0 +1,7 @@
+// Schieber: beide Griffe halten, ausgleichen. Fahrgast: Schaufel seitlich in den Boden und nach den Toten
+export default async function (g, h) {
+  const { v3, bild, hand, knopf, me, jetzt } = h, t = g.team(me), K = g.K[t], s = g.F[t].s, o = g.sitz[me], W = (x, y, z) => o.localToWorld(v3(x, y, z)), vor = v3(0, -0.1, -1).applyQuaternion(K.o.quaternion).normalize(), c = x => Math.max(-0.13, Math.min(0.13, x));
+  if (g.schieber(t) === me) { if (g.halt_?.L?.n !== 'grL' || g.halt_?.R?.n !== 'grR') { for (const [n, e] of [['L', -1], ['R', 1]]) { knopf(n, 0, 'squeeze'); hand(n, K.m.localToWorld(v3(e * 0.3, 0.8, 1.02)).addScaledVector(vor, -0.06), vor); } await bild(); await bild(); knopf('L', 1, 'squeeze'); knopf('R', 1, 'squeeze'); return bild(); }
+    const d = g.To.find(q => !q.weg && q.s > s.s + 0.5 && q.s < s.s + 6 && Math.abs(q.x - s.x) < 0.8), k = c(-(s.k * 0.42 + K.kv * 0.16)), dr = d ? (d.x > s.x ? -0.06 : 0.06) : c(-s.x * 0.03); hand('L', W(-0.3, 0.83 + k, -0.4 - dr), vor); hand('R', W(0.3, 0.83 - k, -0.4 + dr), vor); return bild(); }
+  const u = Math.sin(jetzt() * 9), z = g.To.find(q => !q.weg && q.s > s.s - 0.4 && q.s < s.s + 1.4 && Math.abs(q.x - s.x) < 1.5), e = z ? Math.sign(z.x - s.x || 1) : Math.sign(s.k || 1), Z = K.o.localToWorld(z ? v3(z.x - s.x, 0.9 + u * 0.35, s.s - z.s) : v3(e * 0.95, 0.25 + u * 0.35, -0.35)), H = K.o.localToWorld(v3(0.32 * e, 0.92 + u * 0.12, -0.2)); hand('R', H, Z.sub(H).normalize()); return bild();
+}

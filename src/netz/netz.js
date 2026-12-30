@@ -7,20 +7,32 @@ import { POSE_LIST } from '../kern/hand.js';
 import { voice } from './stimme.js';
 
 const PRE = 'gummibande-web-v1-', ABC = 'ABDEFGHKLMNPRSTUWXYZ';
-export const MAX = 4;
+export const MAX = 8; // Obergrenze im Teammodus, sonst sitzen vier am Tisch
+const FASSUNG = 4; // Beide Seiten müssen dieselbe Fassung des Spiels geladen haben
 const PN = 31; // Zahlen je Haltung
 const STILL = 14000; // so viele Millisekunden ohne Lebenszeichen, dann gilt jemand als weg
 const ICE = { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }, { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' }] };
 
 class Net {
-  constructor() { this.peer = null; this.code = null; this.isHost = true; this.active = false; this.slots = []; this.links = new Map(); this.subs = new Map(); this.rules = { map: 0, rounds: 10, coins: 10, items: true, skill: 1, bots: 3, games: 'alle' }; this.offset = 0; this.seq = 0; this.answers = new Map(); this.barriers = new Map(); this.claims = new Map(); this.poses = new Map(); this.me = 'ich'; this.gehoert = 0; setInterval(() => this._puls(), 2000); addEventListener('pagehide', () => this.peer?.destroy()); this.onChange = null; this.onLost = null; this.playing = false; }
+  constructor() { this.peer = null; this.code = null; this.isHost = true; this.active = false; this.slots = []; this.links = new Map(); this.subs = new Map(); this.rules = { map: 0, rounds: 10, coins: 10, items: true, skill: 1, bots: 3, games: 'alle', teams: 0, chaos: false }; this.offset = 0; this.zaehler = new Map(); this.answers = new Map(); this.barriers = new Map(); this.claims = new Map(); this.poses = new Map(); this.me = 'ich'; this.gehoert = 0; setInterval(() => this._puls(), 2000); addEventListener('pagehide', () => this.peer?.destroy()); this.onChange = null; this.onLost = null; this.playing = false; }
   // --- Plätze ---
-  _slot(owner, name, who) { return { owner, name, who, bot: owner === 'bot' }; }
+  _slot(owner, name, who) { return { owner, name, who, bot: owner === 'bot', team: -1 }; }
+  /** So viele Plätze gibt es bei den eingestellten Regeln */
+  get platz() { return this.rules.teams ? this.rules.teams * 2 : 4; }
   local() { this.close(); this.isHost = true; this.active = false; this.me = 'ich'; this.slots = [this._slot('ich', O.name || 'Du', O.who)]; this._bots(); this._changed(); }
   _bots() { // freie Plätze nach Wunsch mit Bots füllen
-    this.slots = this.slots.filter(s => !s.bot); const n = Math.min(MAX - this.slots.length, this.rules.bots); for (let i = 0; i < n; i++) { const used = new Set(this.slots.map(s => s.who)), who = [...Array(8).keys()].map(k => (k * 3 + 1) % 8).find(k => !used.has(k)); this.slots.push(this._slot('bot', '', who)); }
+    this.slots = this.slots.filter(s => !s.bot); const frei = this.platz - this.slots.length, n = this.rules.teams ? frei : Math.min(frei, this.rules.bots); for (let i = 0; i < n; i++) { const used = new Set(this.slots.map(s => s.who)), who = [...Array(8).keys()].map(k => (k * 3 + 1) % 8).find(k => !used.has(k)); this.slots.push(this._slot('bot', '', who)); }
+    this._teams();
   }
-  setRules(r) { if (!this.isHost) return; Object.assign(this.rules, r); if (!this.playing) this._bots(); this._lobby(); }
+  /** Jeder bekommt ein Team mit höchstens zwei Leuten. Menschen behalten ihres, solange Platz ist. */
+  _teams() { const T = this.rules.teams, n = Array(T).fill(0); for (const s of this.slots) { if (!T) { s.team = -1; continue; } if (!(s.team >= 0 && s.team < T && n[s.team] < 2)) s.team = -1; else n[s.team]++; } if (T) for (const s of this.slots) if (s.team < 0) { s.team = n.indexOf(Math.min(...n)); n[s.team]++; } }
+  /** Teams als Listen von Plätzen. Ohne Teammodus steht jeder für sich. */
+  teams() { return this.rules.teams ? Array.from({ length: this.rules.teams }, (_, t) => this.slots.map((s, i) => s.team === t ? i : -1).filter(i => i >= 0)) : this.slots.map((_, i) => [i]); }
+  partner(i) { return this.rules.teams ? this.slots.findIndex((s, j) => j !== i && s.team === this.slots[i].team) : -1; }
+  /** In Team t wechseln. Ist es voll, tauscht man mit einem Bot darin, sonst mit dem ersten Mitglied. */
+  setTeam(t) { if (this.isHost) this._wechsel(this.slots.find(s => s.owner === this.me), t); else this._up({ k: 'team', t }); }
+  _wechsel(s, t) { if (!s || !(t >= 0 && t < this.rules.teams) || s.team === t) return; const da = this.slots.filter(x => x.team === t); if (da.length > 1) { const x = da.find(x => x.bot); if (!x) return; x.team = s.team; } s.team = t; this._teams(); this._lobby(); }
+  setRules(r) { if (!this.isHost) return; if (this.humans().length > (r.teams ?? this.rules.teams ? (r.teams ?? this.rules.teams) * 2 : 4)) return; Object.assign(this.rules, r); if (!this.playing) this._bots(); this._lobby(); }
   setMe(name, who) { O.name = name; O.who = who; const s = this.slots.find(s => s.owner === this.me); if (this.isHost) { if (s) this._assign(s, name, who); this._lobby(); } else this._up({ k: 'ich', name, who }); }
   _assign(s, name, who) { s.name = String(name).slice(0, 14); const o = this.slots.find(x => x !== s && x.who === who); if (o?.bot) o.who = s.who; else if (o) return; s.who = who; }
   mySlot() { return this.slots.findIndex(s => s.owner === this.me); }
@@ -28,7 +40,7 @@ class Net {
   /** Rechne ich diesen Platz? Bots rechnet der Gastgeber. */
   runs(i) { return this.mine(i) || this.isBot(i); }
   /** Steuert dieses Gerät den Platz als Bot? */
-  isBot(i) { const s = this.slots[i]; return !!s && this.isHost && (s.bot || (this.auto && this.mine(i))); }
+  isBot(i) { const s = this.slots[i]; return !!s && ((this.isHost && s.bot) || (!!this.auto && this.mine(i))); }
   humans() { return this.slots.filter(s => !s.bot); }
   _changed() { this.onChange?.(); }
   _lobby() { this._changed(); this._down({ k: 'lobby', slots: this.slots, rules: this.rules }); }
@@ -47,15 +59,15 @@ class Net {
   }
   _guest(c) {
     c.on('data', d => { if (d instanceof ArrayBuffer || ArrayBuffer.isView(d)) { const L = this.links.get(c.peer); if (L) L.last = Date.now(); return this._poseIn(c.peer, d); } if (typeof d !== 'object' || !d) return; const L = this.links.get(c.peer);
-      if (d.k === 'hallo') { if (this.playing) { c.send({ k: 'voll', why: 'Dort läuft schon eine Partie.' }); return setTimeout(() => c.close(), 500); } if (this.humans().length >= MAX) { c.send({ k: 'voll', why: 'Der Raum ist voll.' }); return setTimeout(() => c.close(), 500); } if (d.v !== 1) return; this.links.set(c.peer, { c, last: Date.now() }); const s = this._slot(c.peer, String(d.name || 'Gast').slice(0, 14), 0), used = new Set(this.humans().map(x => x.who)); s.who = Number.isInteger(d.who) && d.who >= 0 && d.who < 8 && !used.has(d.who) ? d.who : [...Array(8).keys()].find(k => !used.has(k)); this.slots = [...this.humans(), s]; this._bots(); c.send({ k: 'willkommen', peers: [this.me, ...this.links.keys()].filter(p => p !== c.peer) }); this._lobby(); return; }
-      if (!L) return; L.last = Date.now(); if (d.k === 'ich') { const s = this.slots.find(s => s.owner === c.peer); if (s && !this.playing) { this._assign(s, d.name, d.who | 0); this._lobby(); } } else if (d.k === 'zeit') c.send({ k: 'zeit', a: d.a, t: performance.now() }); else if (d.k === 'm') this._relay({ ...d, from: this.slots.findIndex(s => s.owner === c.peer) }); });
+      if (d.k === 'hallo') { if (this.playing) { c.send({ k: 'voll', why: 'Dort läuft schon eine Partie.' }); return setTimeout(() => c.close(), 500); } if (d.v !== FASSUNG) { c.send({ k: 'voll', why: 'Ihr habt verschiedene Fassungen. Beide müssen die Seite neu laden.' }); return setTimeout(() => c.close(), 500); } if (this.humans().length >= this.platz) { c.send({ k: 'voll', why: 'Der Raum ist voll.' }); return setTimeout(() => c.close(), 500); } this.links.set(c.peer, { c, last: Date.now() }); const s = this._slot(c.peer, String(d.name || 'Gast').slice(0, 14), 0), used = new Set(this.humans().map(x => x.who)); s.who = Number.isInteger(d.who) && d.who >= 0 && d.who < 8 && !used.has(d.who) ? d.who : [...Array(8).keys()].find(k => !used.has(k)); this.slots = [...this.humans(), s]; this._bots(); c.send({ k: 'willkommen', peers: [this.me, ...this.links.keys()].filter(p => p !== c.peer) }); this._lobby(); return; }
+      if (!L) return; L.last = Date.now(); if (d.k === 'ich') { const s = this.slots.find(s => s.owner === c.peer); if (s && !this.playing) { this._assign(s, d.name, d.who | 0); this._lobby(); } } else if (d.k === 'team') { if (!this.playing) this._wechsel(this.slots.find(s => s.owner === c.peer), d.t | 0); } else if (d.k === 'zeit') c.send({ k: 'zeit', a: d.a, t: performance.now() }); else if (d.k === 'm') this._relay({ ...d, from: this.slots.findIndex(s => s.owner === c.peer) }); });
     const gone = () => { if (this.links.delete(c.peer)) this._left(c.peer); }; c.on('close', gone); c.on('error', gone); c.on('iceStateChanged', s => { if (s === 'failed' || s === 'closed') gone(); });
   }
   _left(id) { voice.drop(id); const i = this.slots.findIndex(s => s.owner === id); if (i < 0) return; if (this.playing) { const s = this.slots[i]; this._relay({ k: 'm', t: '_bot', d: i, from: this.mySlot() }); s.bot = true; s.owner = 'bot'; } else { this.slots.splice(i, 1); this._bots(); } this._lobby(); }
   async join(code) {
     this.close(); code = String(code).toUpperCase().replace(/[^A-Z]/g, ''); const p = this.peer = await this._open(undefined); this.me = p.id; this.isHost = false; this.code = code;
     await new Promise((res, rej) => { const t = setTimeout(() => rej(Error('Keine Verbindung zum Raum. Stimmt der Code?')), 14000), fail = m => { clearTimeout(t); this.close(); rej(Error(m)); }; this._noRoom = () => fail(`Raum ${code} gibt es nicht.`); const c = p.connect(PRE + code, { reliable: true, serialization: 'binary' }); this.up = c;
-      c.on('open', () => c.send({ k: 'hallo', v: 1, name: O.name, who: O.who })); c.on('close', () => { if (this.up === c && this.active) this._lost(); }); c.on('iceStateChanged', s => { if (s === 'failed' && this.active) this._lost(); });
+      c.on('open', () => c.send({ k: 'hallo', v: FASSUNG, name: O.name, who: O.who })); c.on('close', () => { if (this.up === c && this.active) this._lost(); }); c.on('iceStateChanged', s => { if (s === 'failed' && this.active) this._lost(); });
       c.on('data', d => { this.gehoert = Date.now(); if (d instanceof ArrayBuffer || ArrayBuffer.isView(d)) return this._poseIn(null, d); if (d.k === 'voll') return fail(d.why); if (d.k === 'willkommen') { clearTimeout(t); this.active = true; this.gehoert = this.schlief = Date.now(); voice.attach(p, this); for (const q of d.peers) voice.call(q); this._sync(); res(); } else if (d.k === 'lobby') { this.slots = d.slots; this.rules = d.rules; this._changed(); } else if (d.k === 'zeit') { const now = performance.now(), rtt = now - d.a; (this.rtts ??= []).push([rtt, d.t + rtt / 2 - now]); this.rtts.sort((x, y) => x[0] - y[0]); this.rtts.length = Math.min(8, this.rtts.length); this.offset = this.rtts[0][1]; } else if (d.k === 'm') this._deliver(d); }); });
   }
   _sync() { let n = 0; const f = () => { if (!this.active || this.isHost) return; this.up.send({ k: 'zeit', a: performance.now() }); setTimeout(f, ++n < 6 ? 180 : 8000); }; f(); }
@@ -80,12 +92,21 @@ class Net {
   now() { return this.active ? (performance.now() + this.offset) / 1000 : W.t; }
 
   // --- Abläufe ---
-  reset() { this.seq = 0; this.answers.clear(); this.barriers.clear(); this.claims.clear(); this.poses.clear(); }
+  reset() { this.zaehler = new Map(); this.answers.clear(); this.barriers.clear(); this.claims.clear(); this.poses.clear(); }
+  /** Fragen zählen je Platz: So dürfen zwei Spieler gleichzeitig gefragt werden, ohne dass die Geräte durcheinanderkommen */
+  _nr(k) { const n = this.zaehler.get(k) ?? 0; this.zaehler.set(k, n + 1); return k + ':' + n; }
   /** Entscheidung eines Platzes. ui() fragt den Menschen, bot() rechnet der Gastgeber. Alle bekommen denselben Wert. */
   async ask(scope, slot, ui, bot) {
-    const s = this.seq++, reply = v => { if (!this.answers.has(s)) this.send('_frage', { s, v }); }; let asked = false;
-    const start = () => { if (asked) return; if (this.mine(slot) && !this.auto) { asked = true; scope.run(async () => reply(await ui())); } else if (this.isHost && (this.slots[slot].bot || this.auto)) { asked = true; scope.run(async () => reply(await bot())); } };
+    const s = this._nr('p' + slot), reply = v => { if (!this.answers.has(s)) this.send('_frage', { s, v }); }; let asked = false;
+    const start = () => { if (asked) return; if (this.mine(slot) && !this.auto) { asked = true; scope.run(async () => reply(await ui())); } else if (this.isBot(slot)) { asked = true; scope.run(async () => reply(await bot())); } };
     start(); await scope.until(() => { start(); return this.answers.has(s); }); const v = this.answers.get(s); this.answers.delete(s); return v;
+  }
+  /** Eine Frage an mehrere Plätze, die erste Antwort zählt für alle. ui(platz, zu): zu() wird wahr, sobald ein anderer geantwortet hat.
+   *  Menschen haben Vorrang, Bots werden nur gefragt, wenn kein Mensch dabei ist. */
+  async askEiner(scope, plaetze, ui, bot) {
+    const s = this._nr('e' + plaetze[0]), offen = new Set(), zu = () => this.answers.has(s), reply = (i, v) => { if (!zu() && v !== undefined) this.send('_frage', { s, v: [i, v] }); };
+    const start = () => { const M = plaetze.filter(i => !this.slots[i].bot); for (const i of M.length ? M : plaetze.slice(0, 1)) { if (offen.has(i)) continue; if (this.mine(i) && !this.auto) { offen.add(i); scope.run(async () => reply(i, await ui(i, zu))); } else if (this.isBot(i)) { offen.add(i); scope.run(async () => reply(i, await bot(i))); } } };
+    start(); await scope.until(() => { start(); return zu(); }); return this.answers.get(s);
   }
   /** Warten, bis alle Menschen hier sind */
   async barrier(scope, name, max = 25) { this.send('_tor', name); await scope.until(() => { const b = this.barriers.get(name); return b && this.slots.every((s, i) => s.bot || b.has(i)); }, max); }

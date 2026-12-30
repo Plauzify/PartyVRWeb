@@ -1,0 +1,6 @@
+// Ältesten Arm suchen und dreimal hacken, danach ein Stück greifen und zum Nachbarfloß werfen
+export default async function (g, h) {
+  const { v3, hand, knopf, bild, zug, me, w } = h; if (!g.alive[me]) return bild(); const s = g.H.side, n = g.N.side, y = g.st[me].rotation.y, vor = v3(-Math.sin(y), 0, -Math.cos(y)); let k = -1, t = 1e9; g.F[me].forEach((z, q) => { if (z.arm && g.t - z.arm.t > 0.6 && z.arm.t < t) { t = z.arm.t; k = q; } });
+  if (k >= 0) { const x = (k - 2) * 0.36, a = w(x, 1.3, -0.3), e = w(x, 0.8, -0.36); await zug(s, a, e, 0.14, q => v3(vor.x, 0.9 - 1.1 * q, vor.z)); await zug(s, e, a, 0.16, q => v3(vor.x, -0.2 + 1.1 * q, vor.z)); return; }
+  hand(s, w(0.3, 1.1, -0.3), vor); if (g.stk[me] < 1) return bild(); const p = w(-0.62, 0.64, g.stk[me] > 1 ? 0.02 : -0.26); hand(n, p.clone().addScaledVector(vor, -0.06), vor); await bild(); await bild(); knopf(n, 1, 'squeeze'); await bild(); await bild(); const j = g.gegner(me)[0], z = g.w(j, 0, 0.1, 0.1), a = w(-0.3, 1.45, -0.05), T = 0.75, v = z.sub(a).divideScalar(T); v.y += 4.9 * T; await zug(n, p, a, 0.25, vor); await zug(n, a, a.clone().addScaledVector(v, 0.1), 0.1, vor); knopf(n, 0, 'squeeze'); await zug(n, a.clone().addScaledVector(v, 0.1), a.clone().addScaledVector(v, 0.13), 0.03, vor); await bild();
+}

@@ -1,0 +1,10 @@
+// Wirft auf den nächsten Fisch mit Vorhalt, packt dann beide Griffe und kurbelt vorwärts. Wehrt sich der Fisch, hält er still.
+export default async function (g, h) {
+  const { v3, hand, knopf, bild, w, me, V, rig } = h, s = g.S[me], TAU = Math.PI * 2, vor = w(0, 0, -1).sub(w(0, 0, 0));
+  if (s.wo === 'hand') { knopf('L', 0, 'squeeze'); knopf('R', 0, 'squeeze'); await V.warte(0.3); const O = w(0, 0, 0), f = g.F.filter(f => f.m.group.visible && g.t > f.ab + 1 && !Object.keys(f.h).length).sort((a, b) => a.p.distanceTo(O) - b.p.distanceTo(O))[0]; if (!f) return bild();
+    const S = rig.head.add(v3(0.22, -0.1, 0.1).applyAxisAngle(v3(0, 1, 0), rig.yaw)), tempo = 11, d = () => { let T = 0.4; for (let k = 0; k < 3; k++) T = g._bahn(f, g.t + T).distanceTo(S) / tempo; const z = g._bahn(f, g.t + T + 0.1), q = z.sub(S); q.y += 5.5 * T * T / 2; return q.normalize(); };
+    hand('R', S, d()); await bild(); await bild(); knopf('R', 1); await bild(); await bild(); await bild(); const D = d(), t0 = h.jetzt(); let los = false; for (;;) { const t = h.jetzt() - t0; hand('R', S.clone().addScaledVector(D, t * tempo / 3), D); await bild(); if (t > 0.13 && !los) { los = true; knopf('R', 0); } if (t > 0.2) break; } await V.warte(0.5); return; }
+  if (s.wo !== 'fisch') return bild(); const ort = k => w(k * 0.305, 1 + k * 0.155 * Math.cos(s.th), -0.45 + k * 0.155 * Math.sin(s.th)); const halte = g.griffe[1].d.held && g.griffe[-1].d.held; const palm = k => ort(k).add(v3(0, 0.0, 0)).addScaledVector(vor, -0.0);
+  if (!halte) { knopf('L', 0, 'squeeze'); knopf('R', 0, 'squeeze'); hand('R', palm(1), vor); hand('L', palm(-1), vor); await bild(); await bild(); knopf('L', 1, 'squeeze'); knopf('R', 1, 'squeeze'); await bild(); await bild(); return; }
+  const f = g.F[s.fisch], ziel = g._wehr(f, g.t) || s.s > 0.8 ? 0 : 8.5; const a = s.th - ziel * 0.02; const at = k => w(k * 0.305, 1 + k * 0.155 * Math.cos(a), -0.45 + k * 0.155 * Math.sin(a)); hand('R', at(1), vor); hand('L', at(-1), vor); await bild();
+}

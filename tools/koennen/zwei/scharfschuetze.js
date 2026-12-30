@@ -1,0 +1,5 @@
+// Späher: Fernglas hoch, zeigen, Trigger. Schütze: auf die Markierung zielen und schießen.
+export default async function (g, h) {
+  const { v3, bild, hand, knopf, me, rig, V } = h, t = g.team(me), klick = async s => { knopf(s, 1); await bild(); await bild(); knopf(s, 0); await bild(); }; if (g.spaeher(t) === me) { const f = v3(0, 0, -1).applyQuaternion(rig.headQuat); hand('L', rig.head.addScaledVector(f, 0.2).add(v3(0, -0.04, 0)), f); const K = g.L_[g.plan[g.nr % g.plan.length]], m = g.mark[t]; await V.warte(0.3); if (K.tot || (m && m.k === K.k && g.t - m.t < 3)) return bild(); const o = rig.head.add(v3(0.25, -0.3, -0.3)); for (let q = 0; q < 6; q++) { hand('R', o, g.ort(K).p.setY(1.2).sub(rig.R.active ? rig.R.tip : o).normalize()); await bild(); } return klick('R'); }
+  const m = g.mark[t], K = m && g.t - m.t < 4.5 ? g.L_[m.k] : null, o = rig.head.add(v3(0.02, -0.16, -0.32)); if (!K || K.tot || g.lad[me] > g.t) { hand('R', o, v3(0, -0.3, -1).normalize()); return bild(); } for (let q = 0; q < 8; q++) { const p = g.ort(K, g.t + 0.2).p.setY(1.15); hand('R', o, p.sub(o).normalize()); await bild(); } return klick('R');
+}

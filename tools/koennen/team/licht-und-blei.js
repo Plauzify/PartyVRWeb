@@ -1,0 +1,6 @@
+// Lampe auf den nächsten Schatten halten und Patronen reichen, oder mit dem Gewehr auf Beleuchtetes schießen
+export default async function (g, h) {
+  const { v3, hand, knopf, bild, me } = h, t = g.team(me), s = g.T[t], w = (x, y, z) => g.w(me, x, y, z), leb = g.plan.filter(q => !g.hin.has(q.id) && g.t > q.t0 + 1 && g._ort(q)), q = leb.filter(q => q.z === t).sort((a, b) => a.t0 + a.d - b.t0 - b.d)[0] ?? leb[0], p = q && g._ort(q).setY(1.3);
+  if (g.amt(me) === 0) { const a = w(0.22, 1.35, -0.35); if (p) hand('R', a, p.sub(a).normalize()); if (s.mun < 2) { if (g.tr[me].L) { const B = g.partner(me), k = g.womit(B, 'gewehr'); if (k) hand('L', g.ding(B, k, v3(0, 0.05, -0.08)).p, v3(0, 0, -1)); return bild(); } hand('L', w(-0.42, 0.94, -0.2), v3(0, -0.8, -0.4)); knopf('L', 0, 'squeeze'); await bild(); await bild(); knopf('L', 1, 'squeeze'); await bild(); } return bild(); }
+  const a = w(0.12, 1.4, -0.25); if (s.mun <= 0) { hand('R', w(-0.14, 1.2, -0.3), v3(0, 0.2, -1)); return bild(); } if (!p) return bild(); hand('R', a, p.sub(a.clone().add(v3(0, 0.055, 0))).normalize()); await bild(); await bild(); if (g._hell(g._ort(q)?.setY(1.4) ?? v3())) { knopf('R', 1); await bild(); await bild(); knopf('R', 0); await h.V.warte(0.3); }
+}

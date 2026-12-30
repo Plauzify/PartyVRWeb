@@ -1,0 +1,4 @@
+// Den Draht aus der Vorschrift mit der Zange anfahren und schneiden
+export default async function (g, h) {
+  const { v3, hand, knopf, bild, zug, me, w } = h, z = g.Z[me], s = g.H.side, d = v3(0, -0.02, -1); if (z.da > g.t || z.fertig) { hand(s, w(0.1, 1.15, -0.2), d); return bild(); } await h.V.warte(0.6); const o = g._kiste(me).add(g._draht(z, z.loes, 0.5)), it = g.H.item, ab = () => it.localToWorld(v3(0, 0, -0.165)).sub(g.H.pos); hand(s, w(0.1, 1.1, -0.2), d); await bild(); await bild(); await zug(s, w(0.1, 1.1, -0.2), o.clone().sub(ab()), 0.35, d); await bild(); let q = o.clone().sub(ab()); for (let k = 0; k < 4; k++) { q.add(o).sub(it.localToWorld(v3(0, 0, -0.165))); hand(s, q, d); await bild(); await bild(); }  knopf(s, 1, 'trigger'); await bild(); await bild(); knopf(s, 0, 'trigger'); await h.V.warte(0.3);
+}

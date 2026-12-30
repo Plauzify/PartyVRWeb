@@ -1,0 +1,9 @@
+// Hacke holen, Buckel abklopfen, hohle Stelle im Takt der Pumpe schlagen
+export default async function (g, h) {
+  this.f = (this.f ?? 0) + 1; if (this.f === 1) this.l0 = 'erster Aufruf ' + g.t.toFixed(1);
+  const { rig, v3, hand, knopf, bild, zug, me } = h, t = g.team(me), S = g.S[t], d = (x, y, z) => g.td(t, x, y, z), w = g.wand[t], hin = async (x, z) => { const p = g.tw(t, x, 0, z), l = p.clone().sub(rig.feet).setY(0); h.gehe(p.x, p.z); return l.length() < 0.3; };
+  if (!g.womit(me, 'hacke')) { if (!await hin(-1.35, -0.1)) { if (this.f % 40 === 1) this['g' + this.f] = g.t.toFixed(1) + ' ' + rig.feet.toArray().map(q => q.toFixed(2)); return bild(); } this.r = 'greift ' + (this.m = (this.m ?? 0) + 1) + (g.hacke[t].visible ? ' da' : ' weg'); if (this.m < 5) this['l' + this.m] = [g.t.toFixed(1), g.hacke[t].visible, g.tr.map(q => q.R), rig.R.palm.distanceTo(g.tw(t, -1.72, 1.2, -0.75)).toFixed(2)].join(' '); knopf('R', 0, 'squeeze'); const p = g.tw(t, -1.72, 1.2, -0.75); hand('R', p, d(-0.3, 0, -1)); await bild(); await bild(); knopf('R', 1, 'squeeze'); await bild(); return bild(); }
+  this.taub ??= new Set(); if (this.nr !== w.nr) { this.nr = w.nr; this.taub.clear(); } const s = [2, 7, 1, 3, 6, 8, 0, 4, 5, 9].find(k => w.weg[k] < g.t && !this.taub.has(k)); if (s === undefined) { this.taub.clear(); return bild(); }
+  const x = -1.2 + (s % 5) * 0.6, y = s < 5 ? 1.2 : 1.68; if (!await hin(x - 0.15, -0.12)) return bild(); h.stick('L', 0, 0); while ((g.t % 0.8) < 0.55 && g.running) await bild();
+  const z0 = -1.36 + 0.56, a = g.tw(t, x, y + 0.32, z0 + 0.25), e = g.tw(t, x, y - 0.02, z0 - 0.08); await zug('R', a, e, 0.16, k => d(0, 1.1 - 0.6 * k, 0.3 - 1.15 * k)); this.r = 'schlaegt ' + (this.n = (this.n ?? 0) + 1) + ' hp ' + w.hp[s]; if (g.hohl[t] !== s && g.wand[t].nr === this.nr) this.taub.add(s); await zug('R', e, a, 0.2, k => d(0, 0.5 + 0.6 * k, -0.85 + 1.15 * k)); void S; void v3;
+}

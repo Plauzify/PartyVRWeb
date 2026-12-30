@@ -1,0 +1,9 @@
+// Rohe Leber: frische vom Haken nehmen, durch die Lücke zum Partner werfen, mit beiden Händen fangen, dazwischen Knochen werfen
+export default async function (g, h) {
+  const { v3, me, rig } = h, t = g.team(me), c = g.c[t], S = g.sitz[me], o = g.partner(me), vor = v3(0, 0.5, -1).applyQuaternion(S.quaternion), W = (x, y, z) => S.localToWorld(v3(x, y, z)), beide = (p, zu, w = 0.1) => { const r = v3(1, 0, 0).applyQuaternion(S.quaternion); h.hand('L', p.clone().addScaledVector(r, -w), vor); h.hand('R', p.clone().addScaledVector(r, w), vor); h.knopf('L', zu, 'squeeze'); h.knopf('R', zu, 'squeeze'); }; this.r = `Stufe ${c.lv} ${c.art}`;
+  if (c.hat === me) { this.w = (this.w ?? 0) + 1; const p = W(0, 1.3, -0.35), z = leute_(h, o).add(v3(0, -0.32, 0)), l = Math.hypot(z.x - p.x, z.z - p.z), v0 = 3.5 + c.lv * 0.33, tf = l / v0; if (this.w < 10 || g._schwein(v3(p.x, 1.6, 0), 0.26, g.t + 0.3 + tf / 2)) { beide(p, 1); return h.bild(); } const v = z.clone().sub(p).divideScalar(tf); v.y += 8.2 * tf / 2; this.w = 0; const d = v.clone().normalize(), L0 = p.clone().addScaledVector(d, -0.12), sp = v.length() / 1.3; const t0 = h.jetzt(); let k = 0; while ((k = h.jetzt() - t0) < 0.1) { beide(L0.clone().addScaledVector(d, sp * k), 1); await h.bild(); } beide(L0.clone().addScaledVector(d, sp * k), 0); await h.bild(); return h.bild(); }
+  this.w = 0; if (c.art === 'liegt' && c.bei === me) { this.k = (this.k ?? 0) + 1; beide(c.p.clone(), this.k % 10 > 6, 0.08); return h.bild(); }
+  if (c.art === 'flug' && c.von !== me) { const Z = W(0, 1.25, -0.38); let bd = 9, bp = Z, bs = 0; for (let s = 0; s < 1; s += 0.03) { const p = c.p.clone().addScaledVector(c.v, s); p.y -= 8.2 * s * s / 2; const d = p.distanceTo(Z); if (d < bd) { bd = d; bp = p; bs = s; } } if (bd > 0.6) bp = Z; beide(bp, bs < 0.09 ? 1 : 0, 0.1); return h.bild(); }
+  beide(W(0, 1.15, -0.4), 0, 0.18); return h.bild();
+}
+const leute_ = (h, i) => h.P.leute.head(i);

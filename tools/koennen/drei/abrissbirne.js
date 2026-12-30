@@ -1,0 +1,9 @@
+/** Kran: linker Hebel schwenkt im Takt zum Ziel, rechter lässt das Seil nach. Unten: zur Schraube laufen, Schlüssel ansetzen, gegen den Uhrzeiger drehen */
+export default async function (g, h) {
+  const { rig, v3, hand, knopf, bild, gehe, me, V, P, jetzt } = h;
+  if (g.solo === me) {
+    const Z = v3(0, -0.2, -1).applyQuaternion(g.kran.quaternion), o = e => g.kran.localToWorld(v3(e ? 0.42 : -0.42, 0.95, -0.5)); if (!this.an) { this.an = 1; hand('L', o(0), Z); hand('R', o(1), Z); await bild(); await bild(); knopf('L', 1, 'squeeze'); knopf('R', 1, 'squeeze'); await bild(); await bild(); }
+    const v = g.sb.v, z = g.wache.map(j => P.leute.head(j)).sort((a, b) => b.y - a.y)[0] ?? v3(0, 3, -1), w = Math.atan2(-z.x, 11.5 - z.z), dr = Math.max(-1, Math.min(1, (w - v[3]) * 3 + Math.sin(g.t * Math.sqrt(9.8 / v[5])) * 0.8)), ka = Math.max(-1, Math.min(1, (12.3 - v[4]) * 0.5 + (g.bv.z < 0 ? 0.8 : -0.8))), se = Math.max(-1, Math.min(1, 13.4 - z.y - v[5])); hand('L', g.kran.localToWorld(v3(-0.42 - dr * 0.14, 0.95, -0.5 - ka * 0.14)), Z); hand('R', g.kran.localToWorld(v3(0.42, 0.95, -0.5 - se * 0.14)), Z); return bild();
+  }
+  if (!g.da(me)) return bild(); const f = rig.feet, n = g.pr[0] < 1 ? 0 : 1, x = n ? 1.5 : -1.5; if (Math.hypot(f.x - x - 0.1, f.z + 1.75) > 0.25) { knopf('R', 0, 'squeeze'); gehe(x + 0.1, -1.75); return bild(); } h.stick('L', 0, 0); const q = v3(x, 1.25, -2.57), t0 = jetzt(), ort = w => q.clone().add(v3(Math.cos(w) * 0.4, Math.sin(w) * 0.4, 0.2)); hand('R', ort(-1), v3(-0.6, 0.6, -0.4)); await bild(); await bild(); knopf('R', 1, 'squeeze'); await bild(); while (jetzt() - t0 < 0.7) { const w = -1 + 2 * Math.min(1, (jetzt() - t0) / 0.6), p = ort(w); hand('R', p, q.clone().sub(p).normalize()); await bild(); } V.log.push('dreht'); knopf('R', 0, 'squeeze'); await bild();
+}

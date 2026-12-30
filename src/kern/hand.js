@@ -1,6 +1,7 @@
 // Fingerhaltungen und die eigenen Hände. Handraum: Handgelenk im Ursprung, Finger nach -z, Handrücken nach +y.
 import * as THREE from 'three';
 import { skinned, has } from './modelle.js';
+import { mitStoff } from './stoff.js';
 import { clamp, damp } from './welt.js';
 
 // je Finger [Grundgelenk, Endglied] in Grad, dazu Spreizung. Finger 0 ist der Daumen.
@@ -37,7 +38,8 @@ export class Fingers {
   }
 }
 
-const STYLE = ['handschuh', 'haut', 'leder', 'knochen', 'kralle', 'handschuh', 'kralle', 'binde'];
+/** Handart je Figur, Reihenfolge wie in der Auswahl: ratte, metzger, doktor, karl, baer, clown, graf, glubsch */
+const STYLE = ['handschuh', 'haut', 'leder', 'knochen', 'kralle', 'clown', 'wolf', 'binde'];
 export const handStyle = who => STYLE[who] ?? 'handschuh';
 
 /** Eigene Hand mit Halterung für Werkzeug (hold) und Raucherzeug (gadget) */
@@ -45,7 +47,7 @@ export class HandModel extends THREE.Group {
   constructor(side, who) { super(); this.side = side; this.s = side === 'R' ? 1 : -1; this.mount = new THREE.Group(); this.add(this.mount); this.haut = new THREE.Group(); this.haut.quaternion.copy(DREH[side]); this.innen = new THREE.Group(); this.innen.position.set(0, -0.004, -0.062); this.haut.add(this.innen); this.add(this.haut); this.pose = 'offen'; this.kick = 0; this.auf = 0; this.setWho(who); }
   setWho(who) {
     const id = `hand_${handStyle(who)}_${this.side}`; if (this.modell === id || !has(id)) return; this.modell = id;
-    this.model?.group.removeFromParent(); this.model = skinned(id, {}); this.haut.add(this.model.group); this.fingers = new Fingers(this.model.bones, (i, k) => `f${i}${k}`, new THREE.Quaternion(), this.s);
+    this.model?.group.removeFromParent(); this.model = skinned(id, {}); mitStoff(this.model.mesh.material); this.haut.add(this.model.group); this.fingers = new Fingers(this.model.bones, (i, k) => `f${i}${k}`, new THREE.Quaternion(), this.s);
   }
   /** flach: am Bildschirm knickt der Unterarm nach unten weg, sonst verdeckt der Ärmel die Mitte */
   update(dt, flach = false) { this.model?.bones.fore?.rotation.set(flach ? 0.4 : 0, flach ? 0.8 * this.s : 0, 0); this.kick = damp(this.kick, 0, 9, dt); this.model?.group.position.set(0, 0.01 * this.kick, 0.05 * this.kick); this.mount.position.set(-INNEN * this.s, -0.004 + 0.012 * this.kick, -0.062 + 0.06 * this.kick); this.mount.rotation.x = 0.35 * this.kick; this.auf = damp(this.auf, this.pose === 'finger' ? hebe(ax.set(0, 0, -1).applyQuaternion(this.quaternion).y) : 0, 14, dt); this.haut.quaternion.setFromAxisAngle(ax.set(1, 0, 0), this.auf).multiply(DREH[this.side]); this.fingers?.update(this.pose, dt); }

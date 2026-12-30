@@ -1,0 +1,9 @@
+// Freier Fall: an der Hand des Partners zu den Ringen steuern, Trümmern ausweichen, am Ende die Leine ziehen
+export default async function (g, h) {
+  const { v3, me, rig } = h; if (g.aus[me]) return h.bild(); const t = g.team(me), o = g.partner(me), p = g.p[me], q = g.p[o], H = rig.head, L = g.sitz[me].position, r = g.rest(t), k = Math.sign(q.x - p.x) || 1, s = k > 0 ? 'R' : 'L', a = k > 0 ? 'L' : 'R';
+  const N = g.plan.find(z => z.a < 0 && !z.weg && z.t > g.t + 0.2 && z.t < g.t + 4.2); let x = N ? N.x - k * 0.5 : 0, u = N ? N.u : 0; if (!g.fest[t]) { x = q.x - k * 0.9; u = q.u; } for (const z of g.plan) if (z.a >= 0 && z.t > g.t && z.t < g.t + 1.4 && Math.hypot(p.x - z.x, p.u - z.u) < 1.5) { x = p.x + Math.sign(p.x - z.x || 1) * 1.5; u = p.u + Math.sign(p.u - z.u || 1); }
+  const C = (v, m) => Math.max(-m, Math.min(m, v)), wx = C((x - p.x) * 1.5 - p.vx * 0.3, 1), wu = C((u - p.u) * 1.5 - p.vu * 0.3, 1); this.r = (g.fest[t] ? 'gefasst' : 'frei') + ' Rest ' + r.toFixed(1); void L;
+  const nah = Math.abs(q.x - p.x) < 1.7 && Math.abs(q.u - p.u) < 1, halt = v3(H.x + k * 0.48, H.y - 0.27, H.z - 0.3), m = v3(H.x + wx * 0.27, H.y - 0.28 + wu * 0.25, H.z - 0.3); let A = nah ? m.clone().multiplyScalar(2).sub(halt) : m.clone().add(v3(-k * 0.2, 0, 0)), B = nah ? halt : m.clone().add(v3(k * 0.2, 0, 0)); A.x = H.x + C(A.x - H.x, 0.62); A.y = H.y + C(A.y - H.y, 0.6); A.z = H.z - 0.3;
+  if (r < 2.5 && g.hat(me) >= 0 && !g.auf[t]) { this.z = (this.z ?? 0) + 1; const l = v3(H.x + 0.13, H.y - 0.42, H.z - 0.16); h.hand('R', this.z < 6 ? l : l.add(v3(0.1, 0.05, -0.05 * Math.min(8, this.z - 5))), v3(0, 0, -1)); h.knopf('R', this.z > 3, 'squeeze'); if (s === 'L') h.hand('L', B, v3(0, 0, -1)); return h.bild(); }
+  h.hand(s, B, v3(0, 0, -1)); h.hand(a, A, v3(0, 0, -1)); h.knopf(s, nah, 'squeeze'); return h.bild();
+}
