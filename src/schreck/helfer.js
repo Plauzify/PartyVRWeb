@@ -6,6 +6,7 @@ import { net } from '../netz/netz.js';
 import { leute, nameOf } from '../figuren/leute.js';
 import { Figur, GEST, WHO } from '../figuren/figur.js';
 import { setz } from './buehne.js';
+import { paar } from './paar.js';
 
 const X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), M = new THREE.Matrix4(), P = new THREE.Vector3();
 /** Hand ausrichten: f Richtung der Finger, r Richtung des Handrückens (im Raum des Elternteils) */
@@ -30,7 +31,10 @@ export function gestalt(b, who, o = {}) {
   const takt = dt => { const t = W.t - t0; if (!g.visible) return; GEST[o.gest ?? 'ruhe'](f, t, 0); if (o.sitz) { f.head.p.y -= 0.4; f.hand.L.p.set(-0.2, 0.9, -0.4); f.hand.R.p.set(0.2, 0.9, -0.4); } g.tun?.(f, t); f.update(dt); if (g.mund !== undefined) f.bn.jaw.rotation.x = 0.03 + 0.85 * g.mund; g.nach?.(f, t); }; b.immer(takt); g.visible = true; takt(0.016); return g;
 }
 export const ichWer = () => net.slots[net.mySlot()]?.who ?? 0;
-export const meinName = () => nameOf(net.mySlot()) || 'Du';
+/** Um wen es geht: allein immer du selbst, zu zweit im Wagen einer von beiden, auf beiden Geräten derselbe */
+const opfer = () => paar.an >= 0 && paar.opfer >= 0 ? paar.opfer : net.mySlot();
+export const opferWer = () => net.slots[opfer()]?.who ?? 0;
+export const meinName = () => nameOf(opfer()) || 'Du';
 /** Der Mitspieler, der dir am nächsten sitzt und zu sehen ist: {f, i, d} oder null */
 export function nachbar(max = 4.5) { let n = null; leute.f.forEach((f, i) => { if (i === net.mySlot() || !f.visible) return; const d = leute.head(i, P).distanceTo(rig.head); if (d < max && d > 0.35 && (!n || d < n.d)) n = { f, i, d }; }); return n; }
 export const andere = () => leute.f.map((f, i) => ({ f, i })).filter(x => x.i !== net.mySlot() && x.f.visible);

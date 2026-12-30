@@ -8,7 +8,7 @@ import { voice } from './stimme.js';
 
 const PRE = 'gummibande-web-v1-', ABC = 'ABDEFGHKLMNPRSTUWXYZ';
 export const MAX = 8; // Obergrenze im Teammodus, sonst sitzen vier am Tisch
-const FASSUNG = 4; // Beide Seiten müssen dieselbe Fassung des Spiels geladen haben
+const FASSUNG = 5; // Beide Seiten müssen dieselbe Fassung des Spiels geladen haben
 const PN = 31; // Zahlen je Haltung
 const STILL = 14000; // so viele Millisekunden ohne Lebenszeichen, dann gilt jemand als weg
 const ICE = { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }, { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' }] };

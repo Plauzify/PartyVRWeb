@@ -53,7 +53,7 @@ export default [
       await b.warte(1.0); g.visible = false; await zuend(1.0); await aus(); g.visible = true; await b.warte(1.1); b.ton('s_knack', g, 0.4); await zuend(1.3); await aus(); setz(g, [0, 0.02, -0.34], [0, 0, 0]); b.ton('s_roechel', [0, 0, -0.4], 0.55); await b.warte(1.7);
       b.vorm(0.33, 0, 0, g.position); b.zu(g); b.ton('s_holz', [0.13, -0.2, -0.4], 0.6); await b.warte(0.24); holz.visible = true; b.lampe(1, [0, -0.3, -0.1], 1.4, 0.9); an = 1.3; b.schlag('s_kreisch2', g, 1); await b.sprung(g, { nah: 0.21, maul: 1, s: 0.12, halt: 0.8 }); an = 0; b.lampe(1, null); await b.ende(0.02, 0.5, 0.6);
     } },
-  { name: 'Kein Gesicht', satz: 'Der Mitspieler neben dir dreht den Kopf ganz herum, und da ist kein Gesicht mehr.', teile: ['ohnegesicht'], bilder: [2.6, 4.6, 6.2],
+  { name: 'Kein Gesicht', eigen: true, satz: 'Der Mitspieler neben dir dreht den Kopf ganz herum, und da ist kein Gesicht mehr.', teile: ['ohnegesicht'], bilder: [2.6, 4.6, 6.2],
     async los(b) {
       let n = nachbar(4.5); if (n) { seh.copy(n.f.head.p); n.f.localToWorld(seh).sub(b.kopf).normalize(); if (seh.dot(b.blick) < 0.8) n = null; } const kopf = new THREE.Group(), seite = v3(); let bn, weg = 0; b.dunkel(0.4, 2.2); b.stille(0.15, 1.8); b.licht({ sonne: [0.4, 0.5, 0.6], schatten: 0.3 });
       if (n) { bn = n.f.bn; b.s.onStop(() => { bn.head.scale.setScalar(1); }); } else { const g = gestalt(b, 3, { an: b.raum, sitz: true, p: [0.62, b.boden + 0.12, -0.98], r: [0, 0.25, 0] }); b.ton('s_knack', [0.7, -0.3, -0.8], 0.4); bn = g.k; }

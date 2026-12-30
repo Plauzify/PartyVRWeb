@@ -19,7 +19,7 @@ import { runSpiel, lohnVon, RAUSCHLOHN, TEAMS, FORM } from '../spiele/spiel.js';
 import { ladeKarte } from './karten.js';
 import { Bahn, stern5 } from './bahn.js';
 import { Wagen } from './wagen.js';
-import { wuerfeln, handvoll } from './wurf.js';
+import { Tisch, handvoll } from './wurf.js';
 import { DINGE, Tuete, WEIT, einsatz, zielt, inReichweite, geschoss, knall, trinken, dazuwerfen, spiegeln } from './waffen.js';
 import * as E from './ereignisse.js';
 import { finale } from './finale.js';
@@ -192,15 +192,15 @@ export class Brett {
     await this._rauchpause(i); await this._runde1(i, false); if (p.nochmal && !p.neu) { p.nochmal = false; await this.ansage('Noch ein Wurf', this.name(i), 1.2); await this._runde1(i, true); } p.nochmal = false; if (!p.neu) await this._nachschlag(i); p.neu = false; this.dran = -1; if (ich) { this.muss = false; if (this.wollte) S.run(() => this.riesig(true)); }
   }
   async _runde1(i, ohne) {
-    const p = this.P[i], M = this.team(i), z = M.map(() => Array.from({ length: 4 }, () => this.rng.int(1, 6))), F = await Promise.all(M.map((j, k) => this._phase(j, ohne, z[k]))), R = F.map(x => x.z); for (const { f } of F) if (f && !p.neu) await f(); for (const j of M) { this.E[j].leim = 0; this.E[j].extra = 0; } if (p.neu) return;
+    const p = this.P[i], M = this.team(i), z = M.map(() => Array.from({ length: 4 }, () => this.rng.int(1, 6))), T = new Tisch(this.scope, this.bahn, this.wagen[i]); let F; try { F = await Promise.all(M.map((j, k) => this._phase(j, ohne, z[k], T))); await T.zeig(); } finally { T.weg(); } const R = F.map(x => x.z); for (const { f } of F) if (f && !p.neu) await f(); for (const j of M) { this.E[j].leim = 0; this.E[j].extra = 0; } if (p.neu) return;
     const alle = R.flat(), s = alle.reduce((a, b) => a + b, 0); if (!s) { await this.ansage('Alles klebt', `${this.name(i)} kommt nicht vom Fleck`, 1.5); return; } this.wort(i, M.length > 1 && R.every(r => r.length) ? `${R.map(r => r.reduce((a, b) => a + b, 0)).join(' + ')} = ${s}` : String(s));
     if (alle.length > 1 && alle.every(x => x === alle[0])) { const n = alle.length > 2 ? 20 : 5; await this.ansage(alle.length > 2 ? 'Dreierpasch!' : 'Pasch!', `${n} Münzen dazu`, 1.3); this.geld(i, n); } await this.fahre(i, s); if (!p.neu) await this.landen(i); this.wagen[i].zahl.set('');
   }
   /** Ein Spieler im Wagen: erst vielleicht ein Ding, dann der Wurf. Ergebnis: seine Augen z und im Team f, die Folgen seines Dings. Die laufen erst, wenn beide fertig sind,
    *  in fester Folge, sonst wären sich die Geräte nicht einig. Die Treffer selbst sieht man sofort. */
-  async _phase(j, ohne, z) {
+  async _phase(j, ohne, z, T) {
     const p = this.P[j], w = this.wagen[j]; let r, f = null; for (;;) { r = await net.ask(this.scope, j, () => this._wahl(j, ohne), () => this._botwahl(j, ohne)); if (r.t !== 'ding' || !p.items[r.n]) break; ohne = true; f = await this.nutze(j, this.dingWeg(j, r.n)); if (f && !this.imTeam) { await f(); f = null; if (p.neu) return { z: [] }; } }
-    for (const k of ['L', 'R']) if (j !== this.me || net.auto) leute.f[j].hold(k, null); const n = this.wuerfel(j); if (!n) return { z: [], f }; const a = z.slice(0, n); await wuerfeln(this.scope, this.bahn, w, a, v3(...(r.p ?? [0, 2, 0])), v3(...(r.v ?? [0, 3, 0]))); return { z: a, f };
+    for (const k of ['L', 'R']) if (j !== this.me || net.auto) leute.f[j].hold(k, null); const n = this.wuerfel(j); if (!n) return { z: [], f }; const a = z.slice(0, n); await T.wirf(w.platz(j), a, v3(...(r.p ?? [0, 2, 0])), v3(...(r.v ?? [0, 3, 0]))); return { z: a, f };
   }
   /** Nach der Fahrt: Wer noch nicht geschossen hat und jemanden vor sich hat, darf noch einmal */
   async _nachschlag(i) { const M = this.team(i).filter(j => !this.E[j].dran && this.P[j].items.some(zielt)); if (!M.length) return; const F = await Promise.all(M.map(async j => { const r = await net.ask(this.scope, j, () => this._wahlNach(j), async () => { await this.scope.wait(0.4); const n = this._botding(j, true); return n >= 0 && Math.random() < 0.6 ? { t: 'ding', n } : { t: 'nix' }; }); return r.t === 'ding' && this.P[j].items[r.n] ? this.nutze(j, this.dingWeg(j, r.n)) : null; })); for (const f of F) if (f && !this.P[i].neu) await f(); }

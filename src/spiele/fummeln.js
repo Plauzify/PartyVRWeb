@@ -108,11 +108,11 @@ export class Endkontrolle extends Spiel {
     const s = this.cd[i] ??= { t: 0.5 }; s.t -= dt; b.H = { pitch: -0.35 };
     if (s.g) {
       const bo = s.g.a === 3, p = leute.handAt(i, 'R'), aus = s.t < 0.15; b.R = { p: this.w(i, 0.12, aus ? 1.5 : 1.2, aus ? -0.72 : -0.25), d: Z, pose: 'griff' }; if (bo) { b.H.yaw = Math.sign(this.st[i].position.x - this.st[s.k].position.x) * 0.8; fx.sparks(p, 1, 0.012, 1, 0.8); } if (s.t > 0) return;
-      const z = bo ? leute.head(s.k).add(v3(0, -0.4, 0)) : this._korb(i, s.k); this._wirf(i, s.g.a, p, Spiel.bogen(p, z, bo ? 6.5 : 5, 9.8, bo ? 0.75 - this.skill * 0.5 : 0.17), null, bo ? 1.6 : 0); this.hand(i, 'R', null); s.g = null; s.t = rand(0.15, 0.45) + (1 - this.skill) * 0.5; return;
+      const z = bo ? leute.head(s.k).add(v3(0, -0.4, 0)) : this._korb(i, s.k); this._wirf(i, s.g.a, p, Spiel.bogen(p, z, bo ? 6.5 : 5, 9.8, bo ? 0.75 - this.skill * 0.5 : 0.17), null, bo ? 1.6 : 0); this.hand(i, 'R', null); s.g = null; s.t = rand(0.15, 0.45) + (1 - this.skill) * 0.95; return;
     }
     if (s.t > 0) return; const N = this.gegner(i), o = this.plan.filter(z => z.t < this.t && !this.weg_[i].has(z.id)).map(z => [z, this._ort(i, z)]).filter(([, p]) => p && Math.abs(this.l(i, p).x) < 1.05), best = (N.length && o.find(([z, p]) => z.a === 3 && this.l(i, p).x > -0.6)) || (o.find(([z]) => z.a === this._dopp()) ?? o.find(([z]) => z.a < 3)); if (!best) return;
     b.R = { p: best[1].clone().add(v3(0, 0.06, 0.06)), d: v3(0, -0.5, -1).normalize(), pose: 'offen' }; if ((s.w = (s.w ?? 0) + dt) < 0.32) return; s.w = 0; const z = best[0], bo = z.a === 3; this.weg_[i].add(z.id); this.send('weg', { i, id: z.id, b: bo ? 1 : 0 }); this.hand(i, 'R', GLIEDER[z.a], 'griff', bo ? { s: 0.72 } : {}); s.g = z; s.t = rand(0.3, 0.5) + (1 - this.skill) * 0.4;
-    if (bo) { const nah = N.filter(j => Math.abs(this.st[j].position.x - this.st[i].position.x) < 7).sort((x, y) => this.points[y] - this.points[x]); s.k = nah[Math.random() < 0.6 ? 0 : (Math.random() * nah.length) | 0] ?? N[0]; } else s.k = Math.random() < 0.8 + this.skill * 0.18 ? z.a : (Math.random() * 3) | 0;
+    if (bo) { const nah = N.filter(j => Math.abs(this.st[j].position.x - this.st[i].position.x) < 7).sort((x, y) => this.points[y] - this.points[x]); s.k = nah[Math.random() < 0.6 ? 0 : (Math.random() * nah.length) | 0] ?? N[0]; } else s.k = Math.random() < 0.62 + this.skill * 0.35 ? z.a : (Math.random() * 3) | 0;
   }
 }
 
@@ -275,7 +275,7 @@ export class Raucherpause extends Spiel {
   ich(i, dt) { this._nah(i); const h = this.H, e = h.item; if (!e) return; const z = rig.xr ? e.getWorldPosition(v3()).distanceTo(belt.mouth) < 0.115 : h.held; this._atem(i, dt, z, rig.head, Z.clone().applyQuaternion(rig.headQuat)); if (z) h.buzz(0.15 + this.lu[i] * 0.65, 14); }
   bot(i, dt, b) {
     this._nah(i); const s = this.cd[i] ??= { t: rand(0.2, 0.8), y: 0, x: 0 }, o = this.plan.filter(z => !this.weg_[i].has(z.id)).map(z => [z, this._ort(i, z)]).filter(q => q[1]).sort((a, c) => a[1].distanceTo(this.st[i].position) - c[1].distanceTo(this.st[i].position)), kopf = leute.head(i), zieht = s.z > 0;
-    if (o.length) { const q = o[0][1].clone().sub(kopf); s.y = damp(s.y, Math.atan2(-q.x, -q.z), 3 + this.skill * 5, dt); s.x = damp(s.x, Math.atan2(q.y, Math.hypot(q.x, q.z)), 5, dt); } if (zieht) { s.z -= dt; if (s.z <= 0) s.t = rand(1.2, 1.9) + (1 - this.skill) * 0.9; } else if ((s.t -= dt) <= 0 && o.length) s.z = 0.55 + this.skill * 0.55;
+    if (o.length) { const q = o[0][1].clone().sub(kopf); s.y = damp(s.y, Math.atan2(-q.x, -q.z), 3 + this.skill * 5, dt); s.x = damp(s.x, Math.atan2(q.y, Math.hypot(q.x, q.z)), 5, dt); } if (zieht) { s.z -= dt; if (s.z <= 0) s.t = rand(1.2, 1.9) + (1 - this.skill) * 1.7; } else if ((s.t -= dt) <= 0 && o.length) s.z = 0.55 + this.skill * 0.55;
     b.H = { yaw: s.y, pitch: s.x }; const d = Z.clone().applyEuler(new THREE.Euler(s.x, s.y, 0, 'YXZ')); this._atem(i, dt, zieht, kopf, d); const m = kopf.clone().add(v3(0, -0.1, 0)).addScaledVector(d, 0.14); b.R = zieht ? { p: m.add(v3(0.05, -0.06, 0)), d: v3(-0.35, 0.9, 0.1), pose: 'kippe' } : { p: this.w(i, 0.3, 1.15, -0.3), d: v3(0, 0.5, -0.9).normalize(), pose: 'kippe' };
   }
 }

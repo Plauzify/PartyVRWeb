@@ -57,5 +57,5 @@ if (!isMainThread) {
     fs.writeFileSync(path.join(out, name + '.pak'), z);
     console.log(`${name}: ${Object.keys(heads).length} Modelle, ${tris} Dreiecke, ${(z.length / 1024).toFixed(0)} KB`);
   }
-  process.exit(failed ? 1 : 0);
+  await import('./keile.mjs'); process.exit(failed ? 1 : 0);
 }

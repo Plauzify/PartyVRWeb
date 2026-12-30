@@ -1,7 +1,7 @@
 // Die Bühne: alles, was ein einzelner Schreck braucht. Liegt am Kopf des Spielers und räumt sich mit dem Ablauf vollständig weg.
 // Zwei Ebenen: „oben“ liegt immer vor der Welt (Kuppel setzt die Tiefe zurück), „welt“ steht wirklich in der Landschaft.
 import * as THREE from 'three';
-import { W, Scope, ease, rand, clamp, lerp, damp, wrap, v3 } from '../kern/welt.js';
+import { W, Scope, ease, rand as frei, clamp, lerp, damp, wrap, v3 } from '../kern/welt.js';
 import { rig } from '../kern/rig.js';
 import { U, T } from '../kern/tusche.js';
 import * as MO from '../kern/modelle.js';
@@ -11,7 +11,11 @@ import { audio, output, panner, move, volumes } from '../kern/ton.js';
 import { O } from '../kern/optionen.js';
 import { L, stoff, kuppel } from './haut.js';
 
-export { ease, rand, clamp, lerp, damp, wrap, v3, T, W, rig, THREE };
+let zufall = Math.random;
+/** Zufall eines Ablaufs: Mit derselben Saat fällt er auf beiden Geräten eines Teams gleich aus. Was je Bild gewürfelt wird, nimmt frei, sonst liefen die Folgen auseinander */
+export const rand = (a = 0, b = 1) => a + (b - a) * zufall();
+export const saat = s => { if (s === undefined || s === null) { zufall = Math.random; return; } let q = (s >>> 0) || 1; zufall = () => { q = (q + 0x6D2B79F5) >>> 0; let t = q; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
+export { ease, frei, clamp, lerp, damp, wrap, v3, T, W, rig, THREE };
 // Die eigenen Modelle heißen im Paket s_<name>, damit sie keiner Figur und keinem Ding den Namen wegnehmen
 const { loadPack, dispose } = MO, ID = id => MO.has('s_' + id) ? 's_' + id : id;
 export const has = id => MO.has(ID(id)), info = id => MO.info(ID(id)), geo = id => MO.geo(ID(id)), point = (id, n) => MO.point(ID(id), n);
@@ -66,7 +70,8 @@ export class Buehne {
   /** Bühne neu vor den Blick stellen. neig: auch die Neigung des Kopfes übernehmen */
   vorn(o = {}) {
     rig.cam.updateWorldMatrix(true, false); const e = rig.cam.matrixWorld; A.setFromMatrixPosition(e); rig.worldToLocal(A); this.raum.position.copy(A); B.set(0, 0, -1).applyQuaternion(Q.setFromRotationMatrix(M.extractRotation(e)));
-    const flach = Math.hypot(B.x, B.z), y = flach > 0.12 ? Math.atan2(-B.x, -B.z) : rig.yaw, x = Math.atan2(B.y, flach); this.raum.rotation.order = 'YXZ'; this.raum.rotation.set(o.neig ? x * (o.neig === true ? 1 : o.neig) : 0, y - rig.rotation.y, 0); this._lies(); return this;
+    const flach = Math.hypot(B.x, B.z), x = Math.atan2(B.y, flach); let y = flach > 0.12 ? Math.atan2(-B.x, -B.z) : rig.yaw; const g = this.o.yaw; if (g !== undefined && g !== null && Math.abs(wrap(y - g)) < 0.75) y = g; // zu zweit in dieselbe Richtung, damit man sich zeigen kann, was da steht
+    this.raum.rotation.order = 'YXZ'; this.raum.rotation.set(o.neig ? x * (o.neig === true ? 1 : o.neig) : 0, y - rig.rotation.y, 0); this._lies(); return this;
   }
   // Nicht jeder wartet auf diese Versprechen, ein Abbruch soll trotzdem still bleiben
   warte(s) { return still(this.s.wait(s)); }
@@ -157,12 +162,12 @@ export class Buehne {
   blut(p, n = 26, o = {}) {
     if (!this.tropf) { TROPFEN ??= solid(new THREE.IcosahedronGeometry(1, 1), 0.3, { blood: true, gloss: 0.8 }); const m = this.viele(TROPFEN, 130, { linie: false }); m.mesh.userData.own = false; this.tropf = { m, L: Array.from({ length: 130 }, () => ({ p: v3(), v: v3(), s: 0, t: 9, l: 1 })), i: 0 }; }
     if (p.isObject3D) { p.getWorldPosition(B); this.raum.worldToLocal(B); } else if (p.isVector3) B.copy(p); else B.set(...p); const r = o.r ?? [0, 0.4, 1], kr = o.kraft ?? 1.4, st = o.streu ?? 0.9;
-    for (let i = 0; i < n; i++) { const q = this.tropf.L[this.tropf.i++ % 130]; q.p.copy(B); q.v.set(r[0] + rand(-st, st), r[1] + rand(-st, st), r[2] + rand(-st, st)).multiplyScalar(kr * rand(0.4, 1.2)); q.s = (o.gr ?? 0.006) * rand(0.5, 1.6); q.t = 0; q.l = rand(0.6, 1.3); }
+    for (let i = 0; i < n; i++) { const q = this.tropf.L[this.tropf.i++ % 130]; q.p.copy(B); q.v.set(r[0] + frei(-st, st), r[1] + frei(-st, st), r[2] + frei(-st, st)).multiplyScalar(kr * frei(0.4, 1.2)); q.s = (o.gr ?? 0.006) * frei(0.5, 1.6); q.t = 0; q.l = frei(0.6, 1.3); }
   }
   _tropfen(dt) { const { m, L: X } = this.tropf; for (let i = 0; i < X.length; i++) { const q = X[i]; if (q.t > q.l) { if (q.s) { q.s = 0; D.scale.setScalar(0); D.updateMatrix(); m.mesh.setMatrixAt(i, D.matrix); } continue; } q.t += dt; q.v.y -= 5.5 * dt; q.p.addScaledVector(q.v, dt); const v = q.v.length(); D.position.copy(q.p); D.quaternion.setFromUnitVectors(C.set(0, 0, 1), A.copy(q.v).divideScalar(v || 1)); const k = Math.min(1, (q.l - q.t) * 5); D.scale.set(q.s * k, q.s * k, q.s * k * (1 + Math.min(2.2, v * 0.6))); D.updateMatrix(); m.mesh.setMatrixAt(i, D.matrix); } m.mesh.instanceMatrix.needsUpdate = true; }
   /** Blut klatscht auf die Sicht, läuft herunter und verschwindet */
   spritzer(n = 5, o = {}) {
-    const B3 = fleckBilder(), dauer = o.dauer ?? 2.4; for (let i = 0; i < n; i++) { const m = new THREE.Mesh(FLAECHE, new THREE.MeshBasicMaterial({ map: B3[i % 3], transparent: true, depthTest: false, depthWrite: false, color: U.uBlood.value.clone().multiplyScalar(rand(0.75, 1.15)) })); this.wegwerf.push(m.material); m.renderOrder = 950 + i; m.frustumCulled = false; const a = rand(0, 6.283), d = o.mitte ? rand(0, 0.08) : rand(0.09, 0.2), g = rand(0.07, 0.17) * (o.gr ?? 1), y0 = Math.sin(a) * d * 0.8; m.position.set(Math.cos(a) * d * 1.25, y0, -0.3); m.rotation.z = rand(-0.25, 0.25); this.augen.add(m);
+    const B3 = fleckBilder(), dauer = o.dauer ?? 2.4; for (let i = 0; i < n; i++) { const m = new THREE.Mesh(FLAECHE, new THREE.MeshBasicMaterial({ map: B3[i % 3], transparent: true, depthTest: false, depthWrite: false, color: U.uBlood.value.clone().multiplyScalar(frei(0.75, 1.15)) })); this.wegwerf.push(m.material); m.renderOrder = 950 + i; m.frustumCulled = false; const a = frei(0, 6.283), d = o.mitte ? frei(0, 0.08) : frei(0.09, 0.2), g = frei(0.07, 0.17) * (o.gr ?? 1), y0 = Math.sin(a) * d * 0.8; m.position.set(Math.cos(a) * d * 1.25, y0, -0.3); m.rotation.z = frei(-0.25, 0.25); this.augen.add(m);
       const t0 = W.t, off = this.immer(() => { const t = W.t - t0, k = t / dauer, e = Math.min(1, t * 16); m.scale.set(g * (0.6 + 0.4 * e), g * (1.5 + 1.2 * k), 1); m.position.y = y0 - 0.05 * k * k - 0.02 * k; m.material.opacity = 0.94 * (1 - Math.max(0, k - 0.45) / 0.55); if (k >= 1) { off(); m.removeFromParent(); } }); }
   }
 

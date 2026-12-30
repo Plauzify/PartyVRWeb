@@ -53,6 +53,8 @@ node tools/vr.mjs lobby    # Durchlauf mit nachgestellter Quest 3
 node tools/filme.mjs       # Erklärfilme der Minispiele neu aufnehmen
 node tools/kann.mjs        # jedes Minispiel mit nachgestellten Controllern
 node tools/netz.mjs        # drei Geräte in einem Raum, samt Stimme
+node tools/paar.mjs        # zwei Menschen in einem Wagen: Monster und Schrecken müssen gleich sein
+node tools/keile.mjs       # sucht Modelle, bei denen die Tuschekante schwarze Keile wirft
 ```
 
 Lizenz: MIT. Three.js und PeerJS stehen ebenfalls unter MIT, die Schriften Jolly Lodger unter der SIL Open Font License und Special Elite unter der Apache-Lizenz 2.0.

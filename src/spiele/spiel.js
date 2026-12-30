@@ -16,18 +16,31 @@ import { net } from '../netz/netz.js';
 import { leute, nameOf } from '../figuren/leute.js';
 import { vorstellung } from '../ablauf/vorstellung.js';
 
-const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3();
+const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), STARK = [0.05, 0.22, 0.55];
 export class Spiel {
   static titel = '?'; static art = 'Action'; static runden = 1; static zeit = 60; static musik = 'spiel1'; static aktiv = true; static duell = true; static guertel = true; static nah = 12; static text = {}; static einheit = 'Punkte';
   /** 'alle' | 'zwei' | 'drei' | 'team'. letzte: Es gewinnt, wer als Letzter lebt. beiZeit: Dieses Team gewinnt, wenn die Zeit um ist (bei 3 gegen 1: 0 die drei, 1 der Einzelne). */
   static form = 'alle'; static letzte = false; static beiZeit = null; static paket = null;
   constructor(scope, o) {
     Object.assign(this, { scope, players: o.players, rng: new Rng(o.seed), root: new THREE.Group(), t: 0, round: 0, running: false, st: [], dinge: [], subs: new Map(), hudAt: [0, 2.7, -5.2, 0, 1] });
-    const n = net.slots.length; this.points = Array(n).fill(0); this.total = Array(n).fill(0); this.alive = Array(n).fill(true); this.done = new Map(); this.sent = Array(n).fill(0); this.skill = [0.42, 0.66, 0.88][net.rules.skill] ?? 0.66; this.zeit = this.constructor.zeit;
+    const n = net.slots.length; this.points = Array(n).fill(0); this.total = Array(n).fill(0); this.alive = Array(n).fill(true); this.done = new Map(); this.sent = Array(n).fill(0); this.vorn_ = 0; this.dran_ = null; this.zeit = this.constructor.zeit;
     this.form = this.constructor.form; this.imTeam = this.form !== 'alle'; this.teams = o.teams ?? this.players.map(i => [i]); this.tm = {}; this.teams.forEach((T, t) => { for (const i of T) this.tm[i] = t; }); this.tp = this.teams.map(() => 0); this.ttotal = this.teams.map(() => 0); this.sieger = null; this.hz = null; this.high = Array(n).fill(false);
     this.scope.onStop(net.on('sp', (d, from) => { if (d.r !== this.round && d.k !== 'los') return; for (const f of this.subs.get(d.k) ?? []) f(d.d, from); }));
     this.on('pkt', d => { if (d.v > 0 && this.alive[d.i]) this.gepunktet = true; if (!net.runs(d.i) && !this.done.has(d.i)) this.points[d.i] = d.v; /* ein verspäteter Zwischenstand darf das Endergebnis nicht überschreiben */ }); this.on('raus', d => this._out(d.i, d.v)); this.on('ende', d => { this.done.set(d.i, d.v); });
     this.on('tpkt', d => { this.tp[d.t] = Math.max(0, this.tp[d.t] + d.n); }); this.on('sieg', t => { this.sieger ??= t; }); this.on('wunde', d => this._wunde(d));
+  }
+  // --- Stärke der Bots ---
+  /** Spielt auf Platz i ein Mensch? */
+  istMensch(i) { return !net.auto && !!net.slots[i] && !net.slots[i].bot; }
+  /** Können der Bots, 0 bis 1, beim Nachlassen bis −0,25: In „0,3 + 0,6 · Können“ heißt das, sie patzen fast immer. Bots sollen schlagbar sein: Liegen sie vor den Menschen, lassen sie nach, liegen sie weit zurück, legen sie etwas zu. Ein Bot im Team eines Menschen spielt ordentlich mit */
+  get skill() { const s = STARK[net.rules.skill] ?? STARK[1], i = this.dran_; if (i !== null && this.imTeam && this.teams[this.tm[i]]?.some(j => this.istMensch(j))) return Math.max(s, 0.5); const v = this.vorn_; return v > 0 ? s - v * (s + 0.25) : s - 0.2 * v * (net.rules.skill === 0 ? 0 : 1); }
+  /** Wie schnell die Zeit für Bot i vergeht. Langsamer heißt: längere Pausen, trägere Bewegungen */
+  _eil(i) { const s = net.rules.skill ?? 1, helfer = this.imTeam && this.teams[this.tm[i]]?.some(j => this.istMensch(j)); return helfer ? 1 : ([0.68, 0.82, 1][s] ?? 0.82) * (1 - 0.35 * Math.max(0, this.vorn_)); }
+  /** Vorsprung der besten Bots vor dem besten Menschen, −1 bis 1. Gibt es nur eine Sorte, bleibt er 0 */
+  _vorsprung(dt) {
+    let M = null, B = null; const nimm = (m, v, h) => { if (m) M = M ? [Math.max(M[0], v), Math.max(M[1], h)] : [v, h]; else B = B ? [Math.max(B[0], v), Math.max(B[1], h)] : [v, h]; }, herz = L => this.hz ? L.reduce((a, i) => a + (this.hz[i] ?? 0), 0) / L.length / (this.hz0 || 1) : 0;
+    if (this.imTeam) this.teams.forEach((T, t) => nimm(T.some(i => this.istMensch(i)), this.wert(t), herz(T))); else for (const i of this.players) nimm(this.istMensch(i), this.points[i], herz([i]));
+    let z = 0; if (M && B) { const p = (B[0] - M[0]) / Math.max(Math.abs(B[0]), Math.abs(M[0]), 1), h = B[1] - M[1]; z = clamp(Math.abs(h) * 1.4 > Math.abs(p) ? h * 2 : p * 1.6, -1, 1); } this.vorn_ += (z - this.vorn_) * (1 - Math.exp(-dt * (z > this.vorn_ ? 0.9 : 0.35)));
   }
   // --- Netz ---
   on(k, f) { if (!this.subs.has(k)) this.subs.set(k, []); this.subs.get(k).push(f); }
@@ -153,9 +166,9 @@ export class Spiel {
     await this.scope.until(() => { const l = Math.ceil(t0 - net.now()); if (l < n && l > 0 && l < 4) { n = l; this.ruf(String(l), 0.8, 0.42); play('tock', { vol: 0.7 }); } return net.now() >= t0; }); this.t0 = t0; this.t = 0; this.ruf('Los!', 0.9, 0.42); play('glocke', { vol: 0.8 }); this.running = true;
   }
   async runde(r) {
-    this.round = r; this.sieger = null; this._sg = false; this.tp.fill(0); leute.f.forEach(f => { f.hidden = false; }); this.points.fill(0); this.alive.fill(true); this.done.clear(); this.sent.fill(0); this._leaving = null; this.tot?.clear(); this.t = 0; this.neu(r); await this.start(); let last = -1, hud = 0, tick10 = 99;
+    this.round = r; this.sieger = null; this._sg = false; this.tp.fill(0); leute.f.forEach(f => { f.hidden = false; }); this.points.fill(0); this.alive.fill(true); this.vorn_ = 0; this.done.clear(); this.sent.fill(0); this._leaving = null; this.tot?.clear(); this.t = 0; this.neu(r); await this.start(); let last = -1, hud = 0, tick10 = 99;
     const off = this.scope.tick(dt => {
-      if (!this.running) return; this.t = net.now() - this.t0; if (this.mich >= 0 && this.alive[this.mich]) this.ich(this.mich, dt); for (const i of this.players) if (net.isBot(i) && this.alive[i]) this.bot(i, dt, leute.body[i], leute.f[i]);
+      if (!this.running) return; this.t = net.now() - this.t0; if (this.mich >= 0 && this.alive[this.mich]) this.ich(this.mich, dt); this._vorsprung(dt); for (const i of this.players) if (net.isBot(i) && this.alive[i]) { this.dran_ = i; this.bot(i, dt * this._eil(i), leute.body[i], leute.f[i]); } this.dran_ = null;
       const s = Math.floor(this.t * 4); if (s !== last) { last = s; for (const i of this.players) if (net.runs(i) && this.sent[i] !== this.points[i]) { this.sent[i] = this.points[i]; if (net.active) this.send('pkt', { i, v: this.points[i] }); } const l = Math.ceil(this.zeit - this.t); if (l <= 5 && l < tick10 && l > 0) { tick10 = l; play('tick', { vol: 0.6 }); } } if ((hud -= dt) <= 0) { hud = 0.25; this.hud.redraw(); }
     });
     await this.scope.until(() => this.t >= this.zeit || this.sieger !== null || this.fertig()); this.running = false; off(); play('glocke', { vol: 0.9, rate: 0.8 }); this.ruf('Schluss!', 1.1, 0.32); for (const h of rig.hands) h.grab && this.lass(h.grab); this.ende?.(r);

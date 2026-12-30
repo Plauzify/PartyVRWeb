@@ -1,6 +1,6 @@
 // Schrecken 17 bis 34. Aufbau der Einträge siehe arten-1.js
 import * as THREE from 'three';
-import { ease, rand, clamp, v3, setz, zieh, W, rig, T, wrap, has } from './buehne.js';
+import { ease, rand, frei, clamp, v3, setz, zieh, W, rig, T, wrap, has } from './buehne.js';
 import { klaue, richte, kriech, galopp, grund, bahn, gestalt, WHO, schreib } from './helfer.js';
 import { solid } from '../kern/kulisse.js';
 import { jointModel } from '../kern/guertel.js';
@@ -76,7 +76,7 @@ export default [
     } },
   { name: 'Der Sucher', satz: 'Ein Kopf voller Augen tastet das Dunkel ab. Jedes Auge sucht für sich, bis eins dich findet.', teile: ['augenkopf'], bilder: [2.4, 5.0, 6.45],
     async los(b) {
-      b.dunkel(0.94, 1.4); b.stille(0.06, 1); b.licht({ sonne: [0.5, 0.5, 0.6], schatten: 0.25 }); const g = b.ding('augenkopf', { p: [-1.0, 0.1, -1.1], r: [0, 0.4, 0] }); g.maul(0); const Z = [...Array(11)].map(() => ({ x: 0, y: 0, tx: 0, ty: 0, t: 0 })); let fund = 0; b.immer(dt => Z.forEach((z, i) => { const B = g.k['a' + i]; if (!B) return; if ((z.t -= dt) < 0) { z.t = rand(0.12, 0.6); z.tx = rand(-0.8, 0.8); z.ty = rand(-0.6, 0.6); } const e = i < fund; z.x += ((e ? 0 : z.tx) - z.x) * min(1, dt * 22); z.y += ((e ? 0 : z.ty) - z.y) * min(1, dt * 22); B.rotation.set(-z.y, z.x, 0); }));
+      b.dunkel(0.94, 1.4); b.stille(0.06, 1); b.licht({ sonne: [0.5, 0.5, 0.6], schatten: 0.25 }); const g = b.ding('augenkopf', { p: [-1.0, 0.1, -1.1], r: [0, 0.4, 0] }); g.maul(0); const Z = [...Array(11)].map(() => ({ x: 0, y: 0, tx: 0, ty: 0, t: 0 })); let fund = 0; b.immer(dt => Z.forEach((z, i) => { const B = g.k['a' + i]; if (!B) return; if ((z.t -= dt) < 0) { z.t = frei(0.12, 0.6); z.tx = frei(-0.8, 0.8); z.ty = frei(-0.6, 0.6); } const e = i < fund; z.x += ((e ? 0 : z.tx) - z.x) * min(1, dt * 22); z.y += ((e ? 0 : z.ty) - z.y) * min(1, dt * 22); B.rotation.set(-z.y, z.x, 0); }));
       const l = b.ton('s_maden', g, 0.5, { loop: true, rate: 0.7 }); b.herz(5.4, 0.9, 0.6, 0.55); await b.fahr(g, [0.45, 0.02, -0.75], 2.3, ease.both, { r: [0, -0.7, 0.1] }); b.ton('s_atem', g, 0.7, { rate: 1.3 }); await b.warte(0.35); await b.fahr(g, [0.16, 0.0, -0.46], 1.3, ease.both, { r: [0, -0.35, -0.12] }); await b.warte(0.3); b.beben(1, 90); b.ton('s_knack', [0, -0.4, -0.2], 0.9); // deine Hände verraten dich
       fund = 1; await b.warte(0.55); l.stop(0.05); fund = 11; b.ton('s_umkehr', g, 0.7, { ab: 1.0 }); await b.fahr(g, [0, 0, -0.44], 0.5, ease.both, { r: [0, 0, 0] }); b.schlag('s_bruell', g, 1, { rate: 1.4 }); await b.sprung(g, { nah: 0.17, gr: 1.1, maul: 1, s: 0.1, halt: 0.8 }); await b.ende();
     } },
@@ -130,7 +130,7 @@ export default [
     } },
   { name: 'Schritte', satz: 'Schwere Schritte kommen von hinten näher und halten genau hinter dir. Etwas packt deinen Kopf.', teile: ['hand_alt', 'nass'], bilder: [3.0, 5.65, 6.9],
     async los(b) {
-      b.stille(0.05, 1); b.dunkel(0.6, 4); b.licht({ sonne: [0.2, 0.7, 0.4], schatten: 0.3 }); const s = Math.random() < 0.5 ? 1 : -1; for (let i = 0; i < 6; i++) { const k = i / 5; b.ton('s_klopf', [s * 0.5 * (1 - k), -1.3, 5.5 - 4.9 * k], 0.55 + 0.3 * k, { rate: 0.55, ref: 1.6 }); b.beben(0.12 + 0.6 * k, 70); await b.warte(0.72); if (i === 5) break; } for (const h of [...b.toene]) h.stop(0.1); await b.warte(0.35); b.ton('s_atem', [0, 0.12, 0.2], 0.75, { rate: 0.55 }); await b.warte(0.75); b.mit = 8;
+      b.stille(0.05, 1); b.dunkel(0.6, 4); b.licht({ sonne: [0.2, 0.7, 0.4], schatten: 0.3 }); const s = rand() < 0.5 ? 1 : -1; for (let i = 0; i < 6; i++) { const k = i / 5; b.ton('s_klopf', [s * 0.5 * (1 - k), -1.3, 5.5 - 4.9 * k], 0.55 + 0.3 * k, { rate: 0.55, ref: 1.6 }); b.beben(0.12 + 0.6 * k, 70); await b.warte(0.72); if (i === 5) break; } for (const h of [...b.toene]) h.stop(0.1); await b.warte(0.35); b.ton('s_atem', [0, 0.12, 0.2], 0.75, { rate: 0.55 }); await b.warte(0.75); b.mit = 8;
       const H = [1, -1].map(q => klaue(b, { links: q < 0, p: [q * 0.3, 0.5, 0.15], f: [-q * 0.25, -0.9, -0.3], r: [0, 0.2, -1], s: 1.35, greif: 0.25, spreiz: 1 })); await Promise.all(H.map((h, i) => b.fahr(h, [(i ? -1 : 1) * 0.15, 0.2, -0.16], 0.7, ease.both))); b.ton('s_knack', H[0], 0.8); b.beben(0.8, 200); H.forEach(h => { h.greif(0.45, 0.6); }); await b.warte(0.45); // und biegt sich über dich
       const g = b.ding('nass', { p: [0, 0.55, -0.05], r: [2.4, 0, PI] }); g.maul(0.2); await b.tween(0.6, k => { g.position.set(0, zieh(0.55, 0.24, k), zieh(-0.05, -0.2, k)); }); b.schlag('s_kreisch', g, 1); await b.tween(0.14, k => { g.position.set(0, zieh(0.24, 0.02, k), zieh(-0.2, -0.2, k)); g.rotation.set(0, 0, PI); g.maul(0.2 + 0.8 * k); }, ease.in); await b.warte(0.6); await b.ende(0.03, 0.3);
     } },

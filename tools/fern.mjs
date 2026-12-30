@@ -1,7 +1,7 @@
 // Vereinfachte Fassungen der Kulissenmodelle für die Ferne: node tools/fern.mjs → assets/fern.pak (Name mit ~)
 // Läuft nach tools/modelle.mjs. Punkte bleiben unverändert, nur Dreiecke fallen weg.
 import { readFileSync, writeFileSync } from 'node:fs'; import { gunzipSync, gzipSync } from 'node:zlib'; import { MeshoptSimplifier as S } from 'meshoptimizer';
-const KLEIN = new Set(['muenze', 'stern', 'wuerfel']), WAFFE = new Set(['pistole', 'schrot', 'tommy', 'bazooka', 'kanone', 'harpune', 'dynamit', 'beil', 'voodoo', 'leim', 'flachmann', 'falle', 'spiegel']); // in der Ablage im Wagen sind sie nur handgroß
+const KLEIN = new Set(['muenze', 'stern']), WAFFE = new Set(['pistole', 'schrot', 'tommy', 'bazooka', 'kanone', 'harpune', 'dynamit', 'beil', 'voodoo', 'leim', 'flachmann', 'falle', 'spiegel']); // in der Ablage im Wagen sind sie nur handgroß
 /** Aus den Minispielpaketen nur, was dort oft vorkommt: Zahl der Dreiecke */
 const MEHR = { mga4: { mga4_schluchtwand0: 1000, mga4_schluchtwand1: 1000, mga4_turm: 2600 }, mga5: { mga5_gangster: 1700, mga5_durchgang: 1300 }, mgt3: { mgt3_pfosten: 700, mgt3_zinne: 650 }, mgd5: { mgd5_kiste0: 950, mgd5_kiste1: 950 } };
 await S.ready; const heads = {}, bufs = []; let at = 0, alt = 0, neu = 0; const pad = b => Buffer.concat([b, Buffer.alloc((4 - b.length % 4) % 4)]);
@@ -19,3 +19,4 @@ for (const pack of ['kulisse', 'bauten', 'spielzeug', 'grusel', 'dinge', 'koloss
   }
 }
 const h = Buffer.from(JSON.stringify(heads)), p = Buffer.alloc((4 - h.length % 4) % 4, 32), l = Buffer.alloc(4); l.writeUInt32LE(h.length + p.length); const z = gzipSync(Buffer.concat([l, h, p, ...bufs]), { level: 9 }); writeFileSync('assets/fern.pak', z); console.log(`fern: ${bufs.length} Modelle, ${alt} → ${neu} Dreiecke, ${z.length >> 10} KB`);
+await import('./keile.mjs'); // schwarze Keile gleich beseitigen

@@ -53,7 +53,7 @@ export class Knochenxylophon extends Spiel {
   bot(i, dt, b) {
     const c = this._jetzt(), s = this.cd[i] ??= {}, ruhe = k => ({ p: this.w(i, k === 'L' ? -0.25 : 0.25, 1.15, -0.25), d: v3(0, 0.1, -1).normalize(), pose: 'griff' }); b.H = { pitch: -0.45 }; if (!c || this.t < c.los || this.aus[i] === c) { b.L = ruhe('L'); b.R = ruhe('R'); s.t = null; if (this.darf[i] && c && this.aus[i] === c) { s.z = (s.z ?? rand(0.5, 1.4)) - dt; if (s.z < 0.3) b.R = { p: this.w(i, 0.75, 1.1, -0.25), d: v3(0.3, -0.2, -1).normalize(), pose: 'griff' }; if (s.z < 0) { s.z = undefined; this._schrei(i); } } return; }
     s.t ??= rand(0.3, 0.7); s.t -= dt; const k = c.m[this.akt[i] === c ? this.idx[i] : 0], p = this._bar(i, k), h = k < 2 ? 'L' : 'R', w = this.wirr[i] > this.t ? 3 : 1; b.speed = 20; b[h] = { p: p.clone().add(v3(0, s.t < 0.1 ? 0.06 : 0.24, 0.27)), d: v3(0, s.t < 0.1 ? -0.12 : 0.35, -1).normalize(), pose: 'griff' }; b[h === 'L' ? 'R' : 'L'] = ruhe(h === 'L' ? 'R' : 'L');
-    if (s.t <= 0) { const f = Math.random() < (0.012 + (1 - this.skill) * 0.05) * c.m.length * 0.55 * w; this._schlag(i, f ? (k + 1 + ((Math.random() * 3) | 0)) % 5 : k); s.t = rand(0.36, 0.6); }
+    if (s.t <= 0) { const f = Math.random() < (0.01 + (1 - this.skill) * 0.085) * (c.m.length / 4) ** 1.5 * w; /* lange Melodien vergisst auch ein Bot */ this._schlag(i, f ? (k + 1 + ((Math.random() * 3) | 0)) % 5 : k); s.t = rand(0.42, 0.7) + 0.35 * (1 - this.skill); }
   }
 }
 
